@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DTI.Store3d | De Tu Imaginación 3D - Venezuela & Colombia</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Space Grotesk -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Cliente Oficial Supabase (Listo para conectar tu proyecto) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #18191a;
+            color: #e4e6eb;
+            overflow-x: hidden;
+        }
+        .fb-card {
+            background-color: #242526;
+            border: 1px solid #393a3b;
+        }
+        .fb-input {
+            background-color: #3a3b3c;
+            color: #e4e6eb;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #2d88ff 0%, #22d3ee 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative overflow-x-hidden">
+
+    <!-- Fondos luminosos sutiles -->
+    <div class="fixed -top-32 -left-32 w-96 h-96 bg-[#1877f2]/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="fixed top-1/2 -right-32 w-96 h-96 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+    <!-- BARRA SUPERIOR DE LA PORTADA -->
+    <header class="w-full max-w-6xl mx-auto px-4 py-4 flex items-center justify-between relative z-10">
+        <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#1877f2] to-cyan-400 flex items-center justify-center shadow-lg">
+                <i data-lucide="box" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <span class="font-display font-bold text-xl tracking-tight text-white">DTI<span class="text-[#2d88ff]">.Store3d</span></span>
+                <span class="block text-[10px] text-cyan-400 font-semibold tracking-wider uppercase">De Tu Imaginación 3D • Vzla & Col</span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Pago Móvil (Bs.) • Nequi (COP) • USD
+            </span>
+            <button onclick="switchAuthTab('login')" class="px-4 py-2 rounded-full bg-[#3a3b3c] hover:bg-[#4e4f50] text-white text-xs font-bold transition">
+                Iniciar Sesión
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL: HERO PERSUASIVO + FORMULARIO DE REGISTRO / LOGIN -->
+    <main class="w-full max-w-6xl mx-auto px-4 py-6 lg:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+        
+        <!-- Columna Izquierda: Propuesta de Valor Irresistible -->
+        <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#2d88ff]/15 border border-[#2d88ff]/30 text-[#2d88ff] text-xs font-bold">
+                <i data-lucide="sparkles" class="w-4 h-4"></i> La 1ra Red Social y Estudio IA de Impresión 3D en Venezuela y Colombia
+            </div>
+
+            <h1 class="font-display text-3xl sm:text-5xl font-extrabold text-white leading-tight">
+                Convierte cualquier idea o foto en una <span class="gradient-text">pieza 3D real</span> en minutos.
+            </h1>
+
+            <p class="text-sm sm:text-base text-[#b0b3b8] max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                Crea modelos 3D con Inteligencia Artificial, fabrica <strong class="text-white">llaveros y litofanías personalizadas</strong>, compra accesorios de <strong class="text-white">Auto y Moto al mayor o detal</strong>, o conecta con <strong class="text-white">Makers verificados en tu misma ciudad</strong> con pago protegido.
+            </p>
+
+            <!-- 4 Beneficios Clave en Tarjetas Compactas -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left pt-1">
+                <div class="fb-card rounded-xl p-3.5 flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="wand-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xs font-bold text-white">Estudio IA: Texto e Imagen a 3D</h3>
+                        <p class="text-[11px] text-[#b0b3b8] mt-0.5">Sin saber diseñar. Describe tu idea o sube un logo y obtén el STL listo.</p>
+                    </div>
+                </div>
+
+                <div class="fb-card rounded-xl p-3.5 flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="car" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xs font-bold text-white">Accesorios Auto & Moto (Mayor/Detal)</h3>
+                        <p class="text-[11px] text-[#b0b3b8] mt-0.5">Piezas en PETG/ABS al detal o lotes mayoristas con 35% de descuento.</p>
+                    </div>
+                </div>
+
+                <div class="fb-card rounded-xl p-3.5 flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-pink-500/20 text-pink-400 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="image" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xs font-bold text-white">Litofanías & Llaveros Personalizados</h3>
+                        <p class="text-[11px] text-[#b0b3b8] mt-0.5">Transforma tus fotos en lámparas LED 3D con envío MRW, Zoom o Servientrega.</p>
+                    </div>
+                </div>
+
+                <div class="fb-card rounded-xl p-3.5 flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="map-pin" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xs font-bold text-white">Red de Makers por Ciudad + Doctor IA</h3>
+                        <p class="text-[11px] text-[#b0b3b8] mt-0.5">Entrega el mismo día con garantía Escrow y soporte técnico 24/7.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Prueba Social -->
+            <div class="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2 text-xs text-[#b0b3b8]">
+                <div class="flex -space-x-2">
+                    <div class="w-7 h-7 rounded-full bg-[#1877f2] border-2 border-[#18191a] flex items-center justify-center text-[10px] font-bold text-white">CM</div>
+                    <div class="w-7 h-7 rounded-full bg-emerald-600 border-2 border-[#18191a] flex items-center justify-center text-[10px] font-bold text-white">MM</div>
+                    <div class="w-7 h-7 rounded-full bg-orange-600 border-2 border-[#18191a] flex items-center justify-center text-[10px] font-bold text-white">AS</div>
+                    <div class="w-7 h-7 rounded-full bg-purple-600 border-2 border-[#18191a] flex items-center justify-center text-[10px] font-bold text-white">+450</div>
+                </div>
+                <span>Más de <strong class="text-white">450+ Makers, talleres y emprendedores</strong> activos en Venezuela y Colombia.</span>
+            </div>
+        </div>
+
+        <!-- Columna Derecha: Tarjeta de Registro / Inicio de Sesión -->
+        <div class="lg:col-span-5">
+            <div class="fb-card rounded-2xl p-6 shadow-2xl border border-[#393a3b] space-y-5">
+                <!-- Tabs Registro vs Iniciar Sesión -->
+                <div class="grid grid-cols-2 gap-1 p-1 bg-[#18191a] rounded-xl border border-[#393a3b]">
+                    <button onclick="switchAuthTab('register')" id="auth-tab-register" class="py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white transition">
+                        Crear Cuenta Gratis
+                    </button>
+                    <button onclick="switchAuthTab('login')" id="auth-tab-login" class="py-2 rounded-lg text-xs font-bold text-[#b0b3b8] hover:text-white transition">
+                        Iniciar Sesión
+                    </button>
+                </div>
+
+                <!-- Banner Bono de Bienvenida -->
+                <div id="register-bonus-banner" class="bg-gradient-to-r from-amber-500/15 to-emerald-500/15 border border-amber-500/30 rounded-xl p-3 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-amber-500 text-black flex items-center justify-center font-bold flex-shrink-0">
+                        <i data-lucide="gift" class="w-4 h-4"></i>
+                    </div>
+                    <p class="text-[11px] text-[#e4e6eb] leading-snug">
+                        <strong class="text-amber-400">¡Regalo de Bienvenida!</strong> Regístrate hoy y recibe <strong class="text-white">+50 DTI-Coins gratis</strong> para probar el Estudio IA 3D.
+                    </p>
+                </div>
+
+                <!-- Mensaje de Estado / Error -->
+                <div id="auth-alert-box" class="hidden rounded-xl p-3 text-xs font-semibold"></div>
+
+                <!-- FORMULARIO DE REGISTRO -->
+                <form id="auth-register-form" onsubmit="handleRegister(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-[11px] text-[#b0b3b8] mb-1">Nombre completo o Nombre de tu Taller/Tienda</label>
+                        <input type="text" id="reg-name" required placeholder="Ej: Carlos Maker / Taller 4x4" class="w-full fb-input rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-[#2d88ff]">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] text-[#b0b3b8] mb-1">País</label>
+                            <select id="reg-country" onchange="updateCityOptions()" class="w-full fb-input rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none">
+                                <option value="VE" selected>🇻🇪 Venezuela (Bs.)</option>
+                                <option value="CO">🇨🇴 Colombia (COP)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-[#b0b3b8] mb-1">Ciudad</label>
+                            <select id="reg-city" class="w-full fb-input rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none">
+                                <!-- Se llena dinámicamente según el país -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] text-[#b0b3b8] mb-1">Correo Electrónico</label>
+                        <input type="email" id="reg-email" required placeholder="tu@correo.com" class="w-full fb-input rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-[#2d88ff]">
+                    </div>
+
+                    <!-- Selector de Perfil -->
+                    <div>
+                        <label class="block text-[11px] text-[#b0b3b8] mb-1.5">¿Cómo usarás DTI.Store3d?</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="reg-role" value="buyer" checked class="peer sr-only">
+                                <div class="p-2.5 rounded-xl bg-[#18191a] border border-[#393a3b] peer-checked:border-[#2d88ff] peer-checked:bg-[#2d88ff]/10 text-center transition">
+                                    <p class="text-xs font-bold text-white">🛒 Comprador</p>
+                                    <p class="text-[10px] text-[#b0b3b8]">Piezas, regalos y mayor</p>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="reg-role" value="maker" class="peer sr-only">
+                                <div class="p-2.5 rounded-xl bg-[#18191a] border border-[#393a3b] peer-checked:border-cyan-400 peer-checked:bg-cyan-500/10 text-center transition">
+                                    <p class="text-xs font-bold text-white">🖨️ Soy Maker 3D</p>
+                                    <p class="text-[10px] text-[#b0b3b8]">STLs, IA y red local</p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] text-[#b0b3b8] mb-1">Contraseña</label>
+                        <input type="password" id="reg-password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full fb-input rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-[#2d88ff]">
+                    </div>
+
+                    <button type="submit" id="btn-submit-register" class="w-full py-3 rounded-xl bg-gradient-to-r from-[#1877f2] to-cyan-500 hover:opacity-95 text-white font-display font-bold text-sm shadow-lg transition">
+                        Crear Cuenta y Reclamar +50 Coins 🚀
+                    </button>
+                </form>
+
+                <!-- FORMULARIO DE INICIO DE SESIÓN -->
+                <form id="auth-login-form" onsubmit="handleLogin(event)" class="hidden space-y-3.5">
+                    <div>
+                        <label class="block text-[11px] text-[#b0b3b8] mb-1">Correo Electrónico</label>
+                        <input type="email" id="login-email" required placeholder="tu@correo.com" class="w-full fb-input rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-[#2d88ff]">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-[#b0b3b8] mb-1">Contraseña</label>
+                        <input type="password" id="login-password" required placeholder="••••••••" class="w-full fb-input rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-[#2d88ff]">
+                    </div>
+                    <button type="submit" id="btn-submit-login" class="w-full py-3 rounded-xl bg-[#1877f2] hover:bg-[#166fe5] text-white font-display font-bold text-sm shadow-lg transition">
+                        Entrar a DTI.Store3d
+                    </button>
+                </form>
+
+                <p class="text-[10px] text-center text-[#b0b3b8]">
+                    Al continuar aceptas los términos de uso de <strong class="text-white">DTI.Store3d</strong>. Pagos verificados vía Pago Móvil, Nequi, Zelle y Binance.
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <!-- FOOTER PORTADA -->
+    <footer class="w-full max-w-6xl mx-auto px-4 py-4 border-t border-[#393a3b]/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#b0b3b8] relative z-10">
+        <span>© 2026 DTI.Store3d — De Tu Imaginación 3D. Todos los derechos reservados.</span>
+        <span>Envíos y Red Local en Venezuela (MRW • Zoom) y Colombia (Servientrega • Inter)</span>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+
+        // =========================================================
+        // CONFIGURACIÓN DE SUPABASE (Conectado a DtiStore3d)
+        // =========================================================
+        const SUPABASE_URL = 'https://njeytnodckgjjmlpnbkc.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_lKvFwMYnxrs5S7Mm96H1Ew_qTNu-oEN';
+        const isSupabaseConfigured = !SUPABASE_URL.includes('TU-PROYECTO');
+        const sb = isSupabaseConfigured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+        const isPreviewSandbox = window.location.protocol === 'blob:' || window.location.protocol === 'about:';
+
+        function safeRedirectToApp() {
+            if (isPreviewSandbox) {
+                showAlert("¡Autenticado! En tu servidor redirigirá automáticamente a app.html", false);
+                return;
+            }
+            window.location.href = 'app.html';
+        }
+
+        // Si ya hay sesión activa en Supabase o sesión local de prueba, redirigir a app.html
+        if (sb) {
+            sb.auth.getSession().then(({ data: { session } }) => {
+                if (session) safeRedirectToApp();
+            });
+        } else if (localStorage.getItem('dti_active_user') && !isPreviewSandbox) {
+            window.location.href = 'app.html';
+        }
+
+        const citiesByCountry = {
+            VE: ["Caracas, DC", "Valencia, Carabobo", "Maracay, Aragua", "Maracaibo, Zulia", "Barquisimeto, Lara", "Lechería / Barcelona", "Mérida / Táchira", "Puerto Ordaz, Bolívar"],
+            CO: ["Bogotá, D.C.", "Medellín, Antioquia", "Cali, Valle", "Barranquilla, Atlántico", "Bucaramanga, Santander", "Cartagena, Bolívar"]
+        };
+
+        function updateCityOptions() {
+            const country = document.getElementById('reg-country').value;
+            const citySelect = document.getElementById('reg-city');
+            citySelect.innerHTML = '';
+            citiesByCountry[country].forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                citySelect.appendChild(opt);
+            });
+        }
+        updateCityOptions();
+
+        function switchAuthTab(tab) {
+            const regForm = document.getElementById('auth-register-form');
+            const logForm = document.getElementById('auth-login-form');
+            const regTab = document.getElementById('auth-tab-register');
+            const logTab = document.getElementById('auth-tab-login');
+            const bonusBanner = document.getElementById('register-bonus-banner');
+            document.getElementById('auth-alert-box').classList.add('hidden');
+
+            if (tab === 'register') {
+                regForm.classList.remove('hidden');
+                logForm.classList.add('hidden');
+                bonusBanner.classList.remove('hidden');
+                regTab.className = "py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white transition";
+                logTab.className = "py-2 rounded-lg text-xs font-bold text-[#b0b3b8] hover:text-white transition";
+            } else {
+                regForm.classList.add('hidden');
+                logForm.classList.remove('hidden');
+                bonusBanner.classList.add('hidden');
+                logTab.className = "py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white transition";
+                regTab.className = "py-2 rounded-lg text-xs font-bold text-[#b0b3b8] hover:text-white transition";
+            }
+        }
+
+        function showAlert(msg, isError = true) {
+            const box = document.getElementById('auth-alert-box');
+            box.textContent = msg;
+            box.className = isError
+                ? "rounded-xl p-3 text-xs font-semibold bg-rose-500/15 border border-rose-500/40 text-rose-300"
+                : "rounded-xl p-3 text-xs font-semibold bg-emerald-500/15 border border-emerald-500/40 text-emerald-300";
+            box.classList.remove('hidden');
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const nombre = document.getElementById('reg-name').value.trim();
+            const pais = document.getElementById('reg-country').value;
+            const ciudad = document.getElementById('reg-city').value;
+            const email = document.getElementById('reg-email').value.trim();
+            const password = document.getElementById('reg-password').value;
+            const esMaker = document.querySelector('input[name="reg-role"]:checked').value === 'maker';
+
+            const btn = document.getElementById('btn-submit-register');
+            btn.disabled = true;
+            btn.textContent = "Creando tu cuenta...";
+
+            if (sb) {
+                const { data, error } = await sb.auth.signUp({ email, password });
+                if (error) {
+                    btn.disabled = false;
+                    btn.textContent = "Crear Cuenta y Reclamar +50 Coins 🚀";
+                    return showAlert("Error al registrar: " + error.message, true);
+                }
+
+                if (data.user) {
+                    await sb.from('perfiles').insert({
+                        id: data.user.id,
+                        nombre: nombre,
+                        pais: pais,
+                        ciudad: ciudad,
+                        es_maker: esMaker,
+                        dti_coins: 50,
+                        rol: 'usuario'
+                    });
+                }
+                showAlert("¡Cuenta creada! Entrando a DTI.Store3d...", false);
+                setTimeout(() => safeRedirectToApp(), 800);
+            } else {
+                // Respaldo automático mientras conectas Supabase
+                localStorage.setItem('dti_active_user', JSON.stringify({
+                    nombre, pais, ciudad, email, es_maker: esMaker, dti_coins: 50, rol: 'usuario'
+                }));
+                showAlert("¡Cuenta lista! Redirigiendo a la plataforma...", false);
+                setTimeout(() => safeRedirectToApp(), 700);
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+
+            const btn = document.getElementById('btn-submit-login');
+            btn.disabled = true;
+            btn.textContent = "Verificando credenciales...";
+
+            if (sb) {
+                const { error } = await sb.auth.signInWithPassword({ email, password });
+                if (error) {
+                    btn.disabled = false;
+                    btn.textContent = "Entrar a DTI.Store3d";
+                    return showAlert("Correo o contraseña incorrectos.", true);
+                }
+                safeRedirectToApp();
+            } else {
+                const saved = JSON.parse(localStorage.getItem('dti_active_user') || 'null');
+                if (!saved) {
+                    localStorage.setItem('dti_active_user', JSON.stringify({
+                        nombre: email.split('@')[0],
+                        pais: 'VE',
+                        ciudad: 'Maracay, Aragua',
+                        email,
+                        es_maker: true,
+                        dti_coins: 150,
+                        rol: 'admin'
+                    }));
+                }
+                safeRedirectToApp();
+            }
+        }
+    </script>
+</body>
+</html>
