@@ -764,11 +764,11 @@
                         </div>
                         <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b]">
                             <p class="text-[11px] text-[#b0b3b8]">Mis STLs</p>
-                            <p class="font-display font-bold text-lg text-white">4</p>
+                            <p class="font-display font-bold text-lg text-white" id="profile-stls-stat">0</p>
                         </div>
                         <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b]">
-                            <p class="text-[11px] text-[#b0b3b8]">Pedidos</p>
-                            <p class="font-display font-bold text-lg text-emerald-400">0</p>
+                            <p class="text-[11px] text-[#b0b3b8]">Mis Pedidos</p>
+                            <p class="font-display font-bold text-lg text-emerald-400" id="profile-orders-stat">0</p>
                         </div>
                     </div>
 
@@ -778,6 +778,19 @@
                             <p class="text-[11px] text-[#b0b3b8]">Actívalo para aparecer en el directorio de Makers de tu ciudad.</p>
                         </div>
                         <input type="checkbox" id="toggle-maker-status" onchange="toggleUserMakerStatus()" class="w-5 h-5 accent-[#1877f2] cursor-pointer">
+                    </div>
+
+                    <!-- Historial Real de Pedidos, PIN Escrow y Descargas STL del Usuario -->
+                    <div class="space-y-2.5 pt-2 border-t border-[#393a3b]">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="package-check" class="w-4 h-4 text-emerald-400"></i> Mis Compras, PINs Escrow & Descargas STL
+                            </h3>
+                            <button onclick="loadUserOrdersAndDownloads()" class="text-[11px] text-[#2d88ff] hover:underline font-bold">Actualizar</button>
+                        </div>
+                        <div id="user-orders-history-list" class="space-y-2 text-xs">
+                            <p class="text-[#b0b3b8]">Aún no has realizado pedidos.</p>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -1108,6 +1121,9 @@
 
             if (viewName === 'studio' && !threeSceneInitialized) {
                 setTimeout(initThreeStudioViewer, 80);
+            }
+            if (viewName === 'profile') {
+                loadUserOrdersAndDownloads();
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -1522,7 +1538,7 @@
                     </div>
                     <div class="flex items-center justify-between pt-2 border-t border-[#393a3b]">
                         <span class="text-xs font-bold text-emerald-400">${formatPrice(p.usd)}</span>
-                        <button onclick="addToCart('Archivo STL: ${p.title.replace(/'/g, '')}', ${p.usd}, 'Descarga Digital STL')" class="px-3 py-1.5 rounded-lg bg-[#1877f2] hover:bg-[#166fe5] text-white text-xs font-bold">
+                        <button onclick="addToCart('Archivo STL: ${p.title.replace(/'/g, '')}', ${p.usd}, 'Descarga Digital STL', '${p.url || ''}')" class="px-3 py-1.5 rounded-lg bg-[#1877f2] hover:bg-[#166fe5] text-white text-xs font-bold">
                             Comprar STL
                         </button>
                     </div>
@@ -1706,6 +1722,7 @@
                     await sb.from('perfiles').update({ dti_coins: currentUser.dti_coins }).eq('id', currentUser.id);
                 }
             }
+
             if (studioMesh) studioScene.remove(studioMesh);
             let geo;
             if (preset === 'helm') geo = new THREE.SphereGeometry(1.3, 32, 24);
@@ -1889,14 +1906,14 @@
         }
 
         // =========================================================
-        // 7. CARRITO DE COMPRAS Y CHECKOUT SUPABASE
+        // 7. CARRITO DE COMPRAS, CHECKOUT Y DESCARGAS / COINS
         // =========================================================
         function toggleCartDrawer() {
             document.getElementById('cart-drawer').classList.toggle('hidden');
         }
 
-        function addToCart(title, usd, detail = '') {
-            cartItems.push({ id: Date.now() + Math.random(), title, usd: Number(usd), detail });
+        function addToCart(title, usd, detail = '', fileUrl = '') {
+            cartItems.push({ id: Date.now() + Math.random(), title, usd: Number(usd), detail, fileUrl });
             renderCartUI();
             showToast(`🛒 Agregado: ${title}`);
         }
@@ -1950,22 +1967,83 @@
             const sumUsd = cartItems.reduce((acc, i) => acc + i.usd, 0);
             const pin = String(Math.floor(1000 + Math.random() * 9000));
 
+            let coinsToCredit = 0;
+            cartItems.forEach(item => {
+                if (item.title.includes('100 DTI-Coins')) coinsToCredit += 100;
+                else if (item.title.includes('350 DTI-Coins')) coinsToCredit += 350;
+                else if (item.title.includes('1,000 DTI-Coins')) coinsToCredit += 1000;
+            });
+
+            const itemsSnapshot = cartItems.map(i => ({
+                title: i.title,
+                usd: i.usd,
+                detail: i.detail,
+                fileUrl: i.fileUrl || ''
+            }));
+
             if (sb) {
                 await sb.from('pedidos').insert({
                     comprador_id: currentUser.id,
+                    comprador_email: currentUser.email,
                     monto_usd: sumUsd,
                     referencia_pago: ref,
                     ciudad_entrega: `${currentUser.ciudad || 'Venezuela'} (${shipping})`,
                     pin_entrega: pin,
-                    estado: 'verificando_pago'
+                    estado: 'verificando_pago',
+                    detalle_items: itemsSnapshot,
+                    coins_acreditados: coinsToCredit
                 });
+                await loadUserOrdersAndDownloads();
             }
 
             cartItems = [];
             document.getElementById('checkout-ref').value = '';
             renderCartUI();
             toggleCartDrawer();
-            showToast(`✅ ¡Pedido registrado! Tu PIN de entrega Escrow es: ${pin}`);
+            showToast(`✅ ¡Pedido registrado! Tu PIN Escrow es: ${pin}`);
+        }
+
+        async function loadUserOrdersAndDownloads() {
+            const container = document.getElementById('user-orders-history-list');
+            if (!sb || !container || !currentUser.id) return;
+            const { data } = await sb.from('pedidos').select('*').eq('comprador_id', currentUser.id).order('creado_en', { ascending: false });
+            if (document.getElementById('profile-orders-stat')) {
+                document.getElementById('profile-orders-stat').textContent = data ? data.length : 0;
+            }
+            if (!data || data.length === 0) {
+                container.innerHTML = `<p class="text-[#b0b3b8]">Aún no has realizado pedidos.</p>`;
+                return;
+            }
+            container.innerHTML = data.map(o => {
+                const items = Array.isArray(o.detalle_items) ? o.detalle_items : [];
+                const isApproved = o.estado === 'aprobado' || o.estado === 'entregado';
+                const itemsHtml = items.map(it => {
+                    const hasDownload = isApproved && (it.title.includes('STL') || it.fileUrl);
+                    return `
+                        <div class="flex items-center justify-between text-[11px] text-[#e4e6eb] pt-1">
+                            <span>• ${it.title}</span>
+                            ${hasDownload
+                                ? (it.fileUrl
+                                    ? `<a href="${it.fileUrl}" target="_blank" download class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px]">Descargar .STL</a>`
+                                    : `<button onclick="downloadGeneratedSTL()" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px]">Descargar .STL</button>`)
+                                : ''}
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-white">$${Number(o.monto_usd).toFixed(2)} USD • Ref: <span class="text-cyan-400">${o.referencia_pago}</span></span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isApproved ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">
+                                ${o.estado === 'verificando_pago' ? 'Verificando Pago' : (o.estado === 'aprobado' ? 'Pago Aprobado' : 'Entregado')}
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-[#b0b3b8]">PIN Entrega Escrow: <strong class="text-white font-mono">${o.pin_entrega}</strong> • ${o.ciudad_entrega}</p>
+                        ${itemsHtml}
+                    </div>
+                `;
+            }).join('');
         }
 
         // =========================================================
@@ -2239,14 +2317,52 @@
                 container.innerHTML = `<p class="text-[#b0b3b8]">Aún no hay pedidos registrados.</p>`;
                 return;
             }
-            container.innerHTML = data.map(o => `
-                <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] flex items-center justify-between">
-                    <div>
-                        <p class="font-bold text-white">$${Number(o.monto_usd).toFixed(2)} USD • Ref: <span class="text-cyan-400">${o.referencia_pago}</span></p>
-                        <p class="text-[11px] text-[#b0b3b8]">${o.ciudad_entrega} • PIN: <strong>${o.pin_entrega}</strong> • Estado: <span class="text-amber-400">${o.estado}</span></p>
+            container.innerHTML = data.map(o => {
+                const items = Array.isArray(o.detalle_items) ? o.detalle_items : [];
+                const summaryText = items.length > 0 ? items.map(i => i.title).join(', ') : 'Pedido estándar';
+                const isPending = o.estado === 'verificando_pago';
+
+                return `
+                    <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <p class="font-bold text-white">$${Number(o.monto_usd).toFixed(2)} USD • Ref: <span class="text-cyan-400">${o.referencia_pago}</span></p>
+                                <p class="text-[10px] text-[#b0b3b8]">Cliente: <strong class="text-white">${o.comprador_email || 'Usuario DTI'}</strong> • ${o.ciudad_entrega}</p>
+                                <p class="text-[11px] text-cyan-300 mt-0.5">${summaryText}</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${isPending
+                                    ? `<button onclick="adminApproveOrder('${o.id}', '${o.comprador_id}', ${o.coins_acreditados || 0})" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">Aprobar Pago</button>`
+                                    : `<span class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">✓ ${o.estado}</span>`
+                                }
+                            </div>
+                        </div>
                     </div>
-                </div>
-            `).join('');
+                `;
+            }).join('');
+        }
+
+        async function adminApproveOrder(orderId, buyerId, coinsToCredit) {
+            if (!sb) return;
+            await sb.from('pedidos').update({ estado: 'aprobado' }).eq('id', orderId);
+
+            if (coinsToCredit > 0 && buyerId) {
+                const { data: buyerProfile } = await sb.from('perfiles').select('dti_coins').eq('id', buyerId).single();
+                if (buyerProfile) {
+                    const updatedCoins = (Number(buyerProfile.dti_coins) || 0) + Number(coinsToCredit);
+                    await sb.from('perfiles').update({ dti_coins: updatedCoins }).eq('id', buyerId);
+                    if (buyerId === currentUser.id) {
+                        currentUser.dti_coins = updatedCoins;
+                        updateUserUI();
+                    }
+                }
+            }
+
+            await loadAdminOrders();
+            await loadUserOrdersAndDownloads();
+            showToast(coinsToCredit > 0
+                ? `✅ Pago aprobado y +${coinsToCredit} DTI-Coins acreditados al cliente`
+                : '✅ Pago aprobado y descarga STL habilitada para el cliente');
         }
 
         // =========================================================
@@ -2471,6 +2587,7 @@
             await loadProductsFromSupabase();
             await loadRealSocialPosts();
             await loadRealMakersFromSupabase();
+            await loadUserOrdersAndDownloads();
             renderWorkshopPrinters();
             renderPartnerNotes();
             refreshAllPrices();
