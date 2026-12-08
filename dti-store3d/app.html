@@ -478,7 +478,16 @@
                             </select>
                             <input type="number" step="0.5" id="pub-stl-price" placeholder="Precio en USD (Ej: 4.50)" class="fb-input rounded-xl p-2.5 text-xs text-white">
                         </div>
-                        <input type="file" id="pub-stl-file" accept=".stl,.obj,.3mf,.zip" class="w-full fb-input rounded-xl p-2 text-xs text-white">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] text-[#b0b3b8] block mb-1">Archivo 3D (.STL / .OBJ / .ZIP):</label>
+                                <input type="file" id="pub-stl-file" accept=".stl,.obj,.3mf,.zip" class="w-full fb-input rounded-xl p-2 text-xs text-white">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-[#b0b3b8] block mb-1">Imagen / Render del Diseño (JPG/PNG):</label>
+                                <input type="file" id="pub-stl-image" accept="image/*" class="w-full fb-input rounded-xl p-2 text-xs text-white">
+                            </div>
+                        </div>
                         <button onclick="publishUserSTL()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs">
                             Publicar Diseño en Tienda STL
                         </button>
@@ -488,15 +497,17 @@
 
             <!-- 9. VISTA COTIZADOR INSTANTÁNEO STL -->
             <section id="view-quoter" class="view-section hidden space-y-4">
-                <div class="fb-card rounded-xl p-4 space-y-3">
-                    <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="calculator" class="w-5 h-5 text-blue-400"></i> Cotizador Instantáneo de Archivos .STL</h2>
-                    <p class="text-xs text-[#b0b3b8]">Sube tu archivo `.stl` para calcular gramos de filamento, tiempo de máquina y precio exacto.</p>
+                <div class="fb-card rounded-xl p-4 space-y-4">
+                    <div>
+                        <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="calculator" class="w-5 h-5 text-blue-400"></i> Cotizador Instantáneo de Archivos .STL</h2>
+                        <p class="text-xs text-[#b0b3b8]">Sube tu archivo STL real para calcular dimensiones en mm, peso en gramos, tiempo y costo al instante.</p>
+                    </div>
 
-                    <input type="file" id="quoter-stl-input" accept=".stl,.obj" onchange="simulateSTLAnalysis(event)" class="w-full fb-input rounded-xl p-2.5 text-xs text-white">
-
-                    <div id="stl-dimensions-badge" class="hidden bg-[#18191a] rounded-xl px-3.5 py-2 border border-blue-500/30 text-[11px] text-cyan-300 flex items-center justify-between">
-                        <span>Dimensiones reales (X × Y × Z):</span>
-                        <strong id="stl-dimensions-text">0 × 0 × 0 mm</strong>
+                    <div class="border-2 border-dashed border-[#393a3b] hover:border-[#2d88ff] rounded-xl p-5 text-center space-y-2 transition">
+                        <i data-lucide="file-code-2" class="w-8 h-8 text-[#2d88ff] mx-auto"></i>
+                        <p class="text-xs font-bold text-white" id="quoter-filename">Selecciona un archivo .STL o .OBJ</p>
+                        <p class="text-[11px] text-cyan-400 font-semibold hidden" id="quoter-dimensions-label"></p>
+                        <input type="file" id="quoter-stl-file" accept=".stl,.obj" onchange="analyzeSTLFile(event)" class="text-xs text-[#b0b3b8] mx-auto block">
                     </div>
 
                     <div class="grid grid-cols-2 gap-2.5">
@@ -564,8 +575,9 @@
                 </div>
             </section>
 
-            <!-- 11. VISTA PRIVADA ADMIN: MI TALLER (GRANJA ILIMITADA + NOTAS SOCIOS + MULTI-TASA + PEDIDOS + GESTIÓN) -->
+            <!-- 11. VISTA PRIVADA ADMIN: MI TALLER -->
             <section id="view-workshop" class="view-section hidden space-y-4">
+                <!-- Granja Ilimitada -->
                 <div class="fb-card rounded-xl p-4 space-y-3 border border-amber-500/30">
                     <div class="flex items-center justify-between">
                         <h2 class="font-display font-bold text-lg text-white flex items-center gap-2">
@@ -574,10 +586,8 @@
                         <span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-400 text-[10px] font-bold">SOLO ADMIN / SOCIOS</span>
                     </div>
 
-                    <!-- Lista dinámica de máquinas -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="workshop-printers-grid"></div>
 
-                    <!-- Formulario para Añadir Nueva Impresora 3D -->
                     <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-2 pt-2.5">
                         <p class="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
                             <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Añadir Nueva Máquina / Impresora al Taller
@@ -592,7 +602,7 @@
                     </div>
                 </div>
 
-                <!-- Tablón de Notas Escritas para Socios Admin -->
+                <!-- Notas Internas Socios Admin -->
                 <div class="fb-card rounded-xl p-4 space-y-3 border border-cyan-500/30">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -602,7 +612,7 @@
                     </div>
 
                     <div class="flex gap-2">
-                        <input type="text" id="partner-note-input" onkeypress="if(event.key==='Enter') addPartnerAdminNote()" placeholder="Escribe una nota para tus socios (Ej: Comprar 3 rollos PETG Negro, pedido urgente)..." class="flex-1 fb-input rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                        <input type="text" id="partner-note-input" onkeypress="if(event.key==='Enter') addPartnerAdminNote()" placeholder="Escribe una nota para tus socios (Ej: Comprar 3 rollos PETG Negro)..." class="flex-1 fb-input rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
                         <button onclick="addPartnerAdminNote()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold whitespace-nowrap">
                             Guardar Nota
                         </button>
@@ -613,11 +623,11 @@
                     </div>
                 </div>
 
-                <!-- GESTOR ADMIN: AUTO & MOTO 3D (AÑADIR / ELIMINAR CATÁLOGO) -->
+                <!-- GESTOR ADMIN: AUTO & MOTO 3D (CREAR, EDITAR E IMAGEN) -->
                 <div class="fb-card rounded-xl p-4 space-y-3 border border-orange-500/30">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs font-bold text-orange-400 uppercase tracking-wider flex items-center gap-1.5">
-                            <i data-lucide="car" class="w-4 h-4"></i> Gestor Catálogo Auto & Moto (Mayor y Detal)
+                            <i data-lucide="car" class="w-4 h-4"></i> Gestor Catálogo Auto & Moto (Crear, Editar e Imagen)
                         </h3>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -626,17 +636,20 @@
                         <input type="number" step="0.1" id="admin-am-detal" placeholder="Precio Detal USD (Ej: 14.00)" class="fb-input rounded-lg px-2.5 py-2 text-white">
                         <input type="number" step="0.1" id="admin-am-mayor" placeholder="Precio Mayor USD (Ej: 9.00)" class="fb-input rounded-lg px-2.5 py-2 text-white">
                     </div>
-                    <button onclick="adminAddAutoMotoItem()" class="w-full py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs">
-                        + Publicar Pieza Auto/Moto en Catálogo
-                    </button>
-                    <div id="admin-automoto-manage-list" class="space-y-1.5 max-h-48 overflow-y-auto pt-1"></div>
+                    <div class="flex flex-col sm:flex-row gap-2 items-center">
+                        <input type="file" id="admin-am-image" accept="image/*" class="w-full sm:flex-1 fb-input rounded-lg p-1.5 text-xs text-white">
+                        <button onclick="adminAddAutoMotoItem()" class="w-full sm:w-auto px-4 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs whitespace-nowrap">
+                            + Publicar Pieza Auto/Moto
+                        </button>
+                    </div>
+                    <div id="admin-automoto-manage-list" class="space-y-2 max-h-80 overflow-y-auto pt-1"></div>
                 </div>
 
-                <!-- GESTOR ADMIN: TIENDA STL (SUBIR PROPIOS Y ELIMINAR ARCHIVOS DE USUARIOS) -->
+                <!-- GESTOR ADMIN: TIENDA STL (SUBIR, EDITAR CON IMAGEN Y MODERAR ARCHIVOS) -->
                 <div class="fb-card rounded-xl p-4 space-y-3 border border-purple-500/30">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
-                            <i data-lucide="folder-cog" class="w-4 h-4"></i> Gestor Tienda STL (Subir y Moderar Archivos)
+                            <i data-lucide="folder-cog" class="w-4 h-4"></i> Gestor Tienda STL (Subir, Editar con Imagen y Moderar)
                         </h3>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
@@ -649,13 +662,20 @@
                         </select>
                         <input type="number" step="0.1" id="admin-stl-price" placeholder="Precio USD" class="fb-input rounded-lg px-2.5 py-2 text-white">
                     </div>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="file" id="admin-stl-file" accept=".stl,.obj,.3mf,.zip" class="flex-1 fb-input rounded-lg p-1.5 text-xs text-white">
-                        <button onclick="adminAddSTLProduct()" class="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs whitespace-nowrap">
-                            + Subir STL Oficial
-                        </button>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div>
+                            <label class="text-[10px] text-[#b0b3b8] block mb-0.5">Archivo .STL / .ZIP:</label>
+                            <input type="file" id="admin-stl-file" accept=".stl,.obj,.3mf,.zip" class="w-full fb-input rounded-lg p-1.5 text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-[#b0b3b8] block mb-0.5">Foto / Portada del STL:</label>
+                            <input type="file" id="admin-stl-image" accept="image/*" class="w-full fb-input rounded-lg p-1.5 text-xs text-white">
+                        </div>
                     </div>
-                    <div id="admin-stl-manage-list" class="space-y-1.5 max-h-52 overflow-y-auto pt-1"></div>
+                    <button onclick="adminAddSTLProduct()" class="w-full py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs">
+                        + Subir STL Oficial con Imagen
+                    </button>
+                    <div id="admin-stl-manage-list" class="space-y-2 max-h-80 overflow-y-auto pt-1"></div>
                 </div>
 
                 <!-- GESTOR ADMIN: CONTROL DE MAKERS LOCALES -->
@@ -680,7 +700,7 @@
                     <div id="admin-posts-manage-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
                 </div>
 
-                <!-- Control Global Multi-Tasa Venezuela & Colombia (Guardado en Supabase) -->
+                <!-- Control Global Multi-Tasa Venezuela & Colombia -->
                 <div class="fb-card rounded-xl p-4 space-y-3 border border-emerald-500/30">
                     <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                         <i data-lucide="dollar-sign" class="w-4 h-4"></i> Control Oficial de Tasas (En Vivo para Todos los Usuarios)
@@ -708,7 +728,7 @@
                     </button>
                 </div>
 
-                <!-- Pedidos Reales Entrantes (Supabase) -->
+                <!-- Pedidos Reales Entrantes (Aprobación en 1 clic) -->
                 <div class="fb-card rounded-xl p-4 space-y-3">
                     <div class="flex items-center justify-between">
                         <h3 class="text-xs font-bold text-white uppercase tracking-wider">Pedidos Reales Recibidos</h3>
@@ -850,14 +870,12 @@
 
         <!-- COLUMNA DERECHA: TASA DEL DÍA, ESTADO GRANJA Y TENDENCIAS (3 cols) -->
         <aside class="hidden lg:block lg:col-span-3 space-y-4 sticky top-18 self-start">
-            <!-- Tarjeta Tasa Cambiaria Multi-Referencia en Vivo -->
             <div class="fb-card rounded-xl p-4 space-y-2.5">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-bold text-white flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i> Tasa Oficial Plataforma</span>
                     <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-bold">EN VIVO</span>
                 </div>
 
-                <!-- Selector de Referencia Venezuela (BCV USD, BCV EUR, Binance) -->
                 <div id="ve-rate-selector-box" class="grid grid-cols-3 gap-1 bg-[#18191a] p-1 rounded-lg border border-[#393a3b] text-[10px] font-bold">
                     <button onclick="selectVeRateType('bcv_usd')" id="rate-btn-bcv_usd" class="py-1 rounded bg-[#1877f2] text-white transition">BCV $</button>
                     <button onclick="selectVeRateType('bcv_eur')" id="rate-btn-bcv_eur" class="py-1 rounded text-[#b0b3b8] hover:text-white transition">BCV €</button>
@@ -879,22 +897,20 @@
                 </div>
             </div>
 
-            <!-- Estado en Vivo de Impresoras (Sincronizado con Mi Taller) -->
             <div class="fb-card rounded-xl p-4 space-y-2.5">
                 <span class="text-xs font-bold text-white block">TALLER CENTRAL DTI (EN LÍNEA)</span>
                 <div class="space-y-2 text-xs" id="right-sidebar-printers">
                     <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-2 text-[#e4e6eb]"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Impresora #1 (Bambu/Ender)</span>
+                        <span class="flex items-center gap-2 text-[#e4e6eb]"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Impresora #1 (Alta Velocidad)</span>
                         <span class="text-[11px] text-emerald-400 font-semibold">Disponible</span>
                     </div>
                     <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-2 text-[#e4e6eb]"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Impresora #2 (PETG Pro)</span>
-                        <span class="text-[11px] text-amber-400 font-semibold">78% Lote Moto</span>
+                        <span class="flex items-center gap-2 text-[#e4e6eb]"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Impresora #2 (PETG / ABS)</span>
+                        <span class="text-[11px] text-amber-400 font-semibold">Imprimiendo 78%</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Tendencias Comerciales -->
             <div class="fb-card rounded-xl p-4 space-y-2.5">
                 <span class="text-xs font-bold text-white block">MÁS VENDIDOS HOY</span>
                 <div onclick="switchView('automoto')" class="p-2 rounded-lg fb-hover cursor-pointer transition">
@@ -918,7 +934,6 @@
                     <h3 class="font-display font-bold text-base text-white flex items-center gap-2"><i data-lucide="shopping-cart" class="w-4 h-4 text-[#2d88ff]"></i> Tu Pedido DTI.Store3d</h3>
                     <button onclick="toggleCartDrawer()" class="p-1.5 rounded-full hover:bg-[#3a3b3c]"><i data-lucide="x" class="w-4 h-4"></i></button>
                 </div>
-
                 <div id="cart-items-list" class="space-y-2.5"></div>
             </div>
 
@@ -945,6 +960,85 @@
                 <button onclick="confirmOrderWhatsApp()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2">
                     <i data-lucide="send" class="w-4 h-4"></i> Confirmar Pedido y Guardar PIN
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DETALLE DE PRODUCTO, INFORMACIÓN DEL CREADOR Y RESEÑAS -->
+    <div id="product-detail-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+        <div onclick="closeProductDetailModal()" class="absolute inset-0 bg-black/75"></div>
+        <div class="relative z-10 w-full max-w-lg bg-[#242526] border border-[#393a3b] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-3.5 border-b border-[#393a3b] flex items-center justify-between bg-[#1c1d1e]">
+                <span id="modal-prod-category" class="text-[10px] px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-bold uppercase tracking-wider">Categoría</span>
+                <button onclick="closeProductDetailModal()" class="p-1.5 rounded-full hover:bg-[#3a3b3c] text-[#b0b3b8] hover:text-white transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <img id="modal-prod-img" class="hidden w-full max-h-56 object-cover rounded-xl border border-[#393a3b]" alt="Imagen del producto">
+                <div>
+                    <h3 id="modal-prod-title" class="font-display font-bold text-lg text-white leading-snug">Título del Producto</h3>
+                    <p id="modal-prod-price" class="text-base font-extrabold text-emerald-400 mt-1">$0.00</p>
+                    <p id="modal-prod-desc" class="text-xs text-[#b0b3b8] mt-1.5">Archivo o pieza verificada lista para producción 3D con calidad certificada DTI.Store3d.</p>
+                </div>
+
+                <!-- Información de Quién lo Subió -->
+                <div class="bg-[#18191a] rounded-xl p-3.5 border border-[#393a3b] flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div id="modal-creator-avatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#1877f2] to-cyan-400 flex items-center justify-center font-bold text-xs text-white flex-shrink-0">
+                            DT
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-[#b0b3b8] uppercase tracking-wider">Publicado por</p>
+                            <p id="modal-creator-name" class="text-xs font-bold text-white flex items-center gap-1.5">
+                                Admin DTI Taller
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px]">Verificado</span>
+                            </p>
+                            <p id="modal-creator-meta" class="text-[11px] text-[#b0b3b8]">🇻🇪 Taller Certificado • Entregas rápidas</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="flex items-center justify-end gap-1 text-amber-400 font-bold text-xs">
+                            <span>★</span>
+                            <span id="modal-prod-rating-avg">5.0</span>
+                        </div>
+                        <p id="modal-prod-reviews-count" class="text-[10px] text-[#b0b3b8]">(0 reseñas)</p>
+                    </div>
+                </div>
+
+                <button id="modal-prod-buy-btn" class="w-full py-2.5 rounded-xl bg-[#1877f2] hover:bg-[#166fe5] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition">
+                    <i data-lucide="shopping-cart" class="w-4 h-4"></i> Agregar al Carrito
+                </button>
+
+                <!-- Formulario para Calificación y Reseña -->
+                <div class="pt-3 border-t border-[#393a3b] space-y-2.5">
+                    <h4 class="text-xs font-bold text-white flex items-center gap-1.5">
+                        <i data-lucide="star" class="w-3.5 h-3.5 text-amber-400"></i> Dejar mi Calificación y Reseña
+                    </h4>
+                    <div class="flex items-center gap-1.5" id="modal-star-selector">
+                        <button type="button" onclick="setReviewStars(1)" class="star-btn text-xl text-amber-400 hover:scale-110 transition">★</button>
+                        <button type="button" onclick="setReviewStars(2)" class="star-btn text-xl text-amber-400 hover:scale-110 transition">★</button>
+                        <button type="button" onclick="setReviewStars(3)" class="star-btn text-xl text-amber-400 hover:scale-110 transition">★</button>
+                        <button type="button" onclick="setReviewStars(4)" class="star-btn text-xl text-amber-400 hover:scale-110 transition">★</button>
+                        <button type="button" onclick="setReviewStars(5)" class="star-btn text-xl text-amber-400 hover:scale-110 transition">★</button>
+                        <span id="modal-selected-stars-label" class="text-[11px] text-amber-300 font-semibold ml-2">5 estrellas (Excelente)</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="modal-review-comment" onkeypress="if(event.key==='Enter') submitProductReview()" placeholder="Escribe tu opinión sobre el diseño, tolerancias o calidad..." class="flex-1 fb-input rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                        <button onclick="submitProductReview()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs whitespace-nowrap transition">
+                            Publicar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista de Reseñas -->
+                <div class="space-y-2 pt-2">
+                    <h4 class="text-[11px] font-bold text-[#b0b3b8] uppercase tracking-wider">Opiniones de la Comunidad</h4>
+                    <div id="modal-reviews-list" class="space-y-2 max-h-48 overflow-y-auto">
+                        <p class="text-xs text-[#b0b3b8]">Cargando reseñas...</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -1017,82 +1111,96 @@
         let partnerNotes = [];
 
         let autoMotoCatalog = [
-            { id: 'def-am-1', title: 'Porta-Teléfono Moto Bera / EK / Empire', mat: 'PETG Reforzado UV', detal: 12.00, mayor: 7.80 },
-            { id: 'def-am-2', title: 'Base GPS / Odómetro Universal 22mm', mat: 'ABS Alta Temperatura', detal: 14.50, mayor: 9.40 },
-            { id: 'def-am-3', title: 'Organizador Consola Hilux / Fortuner', mat: 'PETG Texturizado', detal: 18.00, mayor: 11.70 },
-            { id: 'def-am-4', title: 'Kit 4 Tapas Válvulas Racing Personalizadas', mat: 'TPU / PETG', detal: 6.50, mayor: 4.20 }
+            { id: 'def-am-1', title: 'Porta-Teléfono Moto Bera / EK / Empire', mat: 'PETG Reforzado UV', detal: 12.00, mayor: 7.80, author: 'Admin DTI Taller', city: 'Maracay, Aragua', imageUrl: '' },
+            { id: 'def-am-2', title: 'Base GPS / Odómetro Universal 22mm', mat: 'ABS Alta Temperatura', detal: 14.50, mayor: 9.40, author: 'Admin DTI Taller', city: 'Maracay, Aragua', imageUrl: '' },
+            { id: 'def-am-3', title: 'Organizador Consola Hilux / Fortuner', mat: 'PETG Texturizado', detal: 18.00, mayor: 11.70, author: 'Admin DTI Taller', city: 'Maracay, Aragua', imageUrl: '' },
+            { id: 'def-am-4', title: 'Kit 4 Tapas Válvulas Racing Personalizadas', mat: 'TPU / PETG', detal: 6.50, mayor: 4.20, author: 'Admin DTI Taller', city: 'Maracay, Aragua', imageUrl: '' }
         ];
 
         let stlProducts = [
-            { id: 'def-stl-1', title: 'Pack 25 Llaveros Marcas de Moto (Listo para Vender)', cat: 'Pack Emprendedor', usd: 9.99, author: 'Admin DTI Taller' },
-            { id: 'def-stl-2', title: 'Soporte Pareja Control PS5 + Audífonos', cat: 'Hogar & Oficina', usd: 4.50, author: 'Admin DTI Taller' },
-            { id: 'def-stl-3', title: 'Adaptador Toma Aire Racing Universal', cat: 'Auto & Moto', usd: 6.00, author: 'Admin DTI Taller' },
-            { id: 'def-stl-4', title: 'Base Lámpara Litofanía Curva LED 15cm', cat: 'Litofanías', usd: 3.50, author: 'Admin DTI Taller' }
+            { id: 'def-stl-1', title: 'Pack 25 Llaveros Marcas de Moto (Listo para Vender)', cat: 'Pack Emprendedor', usd: 9.99, author: 'Admin DTI Taller', city: 'Maracay, Aragua', url: '', imageUrl: '' },
+            { id: 'def-stl-2', title: 'Soporte Pareja Control PS5 + Audífonos', cat: 'Hogar & Oficina', usd: 4.50, author: 'Admin DTI Taller', city: 'Maracay, Aragua', url: '', imageUrl: '' },
+            { id: 'def-stl-3', title: 'Adaptador Toma Aire Racing Universal', cat: 'Auto & Moto', usd: 6.00, author: 'Admin DTI Taller', city: 'Maracay, Aragua', url: '', imageUrl: '' },
+            { id: 'def-stl-4', title: 'Base Lámpara Litofanía Curva LED 15cm', cat: 'Litofanías', usd: 3.50, author: 'Admin DTI Taller', city: 'Maracay, Aragua', url: '', imageUrl: '' }
         ];
 
         let socialPosts = [];
         let localMakers = [];
+        let productReviewsCache = {};
+        let currentSelectedProduct = null;
+        let selectedReviewStars = 5;
 
         // =========================================================
         // 2. SESIÓN, PERFIL Y ACCESO SECRETO ADMIN (3 CLICS EN LOGO)
         // =========================================================
         async function initSessionGuard() {
-            if (sb && !isPreviewSandbox) {
+            if (sb) {
                 const { data: { session } } = await sb.auth.getSession();
-                if (!session) {
+                if (!session && !isPreviewSandbox) {
                     window.location.href = 'index.html';
                     return;
                 }
-                const { data: perfil } = await sb.from('perfiles').select('*').eq('id', session.user.id).single();
-                if (perfil) {
-                    currentUser = {
-                        ...currentUser,
-                        ...perfil,
-                        email: session.user.email || currentUser.email,
-                        rol: (session.user.email === 'platayoro1515@gmail.com' || perfil.rol === 'admin') ? 'admin' : 'usuario'
-                    };
-                } else {
+                if (session?.user) {
                     currentUser.id = session.user.id;
                     currentUser.email = session.user.email;
-                    currentUser.nombre = session.user.email.split('@')[0];
-                    currentUser.rol = session.user.email === 'platayoro1515@gmail.com' ? 'admin' : 'usuario';
+                    const { data: perfil } = await sb.from('perfiles').select('*').eq('id', session.user.id).single();
+                    if (perfil) {
+                        currentUser = { ...currentUser, ...perfil };
+                    }
+                    if (currentUser.email === 'platayoro1515@gmail.com') {
+                        currentUser.rol = 'admin';
+                    }
                 }
+            } else {
+                const saved = JSON.parse(localStorage.getItem('dti_active_user') || 'null');
+                if (saved) currentUser = { ...currentUser, ...saved };
             }
+            activeCountry = currentUser.pais || 'VE';
             updateUserUI();
+            setCountry(activeCountry);
         }
 
         function updateUserUI() {
             const initials = (currentUser.nombre || 'DT').substring(0, 2).toUpperCase();
-            ['header-avatar-initials', 'sidebar-avatar', 'composer-avatar', 'profile-big-avatar'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = initials;
-            });
-            if (document.getElementById('sidebar-username')) document.getElementById('sidebar-username').textContent = currentUser.nombre;
-            if (document.getElementById('sidebar-city')) document.getElementById('sidebar-city').textContent = `${currentUser.pais === 'CO' ? '🇨🇴' : '🇻🇪'} ${currentUser.ciudad || 'Venezuela'}`;
-            if (document.getElementById('profile-full-name')) document.getElementById('profile-full-name').textContent = currentUser.nombre;
-            if (document.getElementById('profile-location-label')) document.getElementById('profile-location-label').textContent = `${currentUser.pais === 'CO' ? '🇨🇴' : '🇻🇪'} ${currentUser.ciudad || 'Venezuela'}`;
-            if (document.getElementById('user-coins')) document.getElementById('user-coins').textContent = currentUser.dti_coins;
-            if (document.getElementById('profile-coins-stat')) document.getElementById('profile-coins-stat').textContent = currentUser.dti_coins;
-            if (document.getElementById('coins-store-balance')) document.getElementById('coins-store-balance').textContent = currentUser.dti_coins;
-            if (document.getElementById('toggle-maker-status')) document.getElementById('toggle-maker-status').checked = !!currentUser.es_maker;
-            setCountry(currentUser.pais || 'VE', false);
+            if (document.getElementById('header-avatar-initials')) document.getElementById('header-avatar-initials').textContent = initials;
+            if (document.getElementById('sidebar-avatar')) document.getElementById('sidebar-avatar').textContent = initials;
+            if (document.getElementById('composer-avatar')) document.getElementById('composer-avatar').textContent = initials;
+            if (document.getElementById('profile-big-avatar')) document.getElementById('profile-big-avatar').textContent = initials;
+
+            if (document.getElementById('sidebar-username')) document.getElementById('sidebar-username').textContent = currentUser.nombre || 'Maker DTI';
+            if (document.getElementById('profile-full-name')) document.getElementById('profile-full-name').textContent = currentUser.nombre || 'Maker DTI';
+
+            const flag = currentUser.pais === 'CO' ? '🇨🇴' : '🇻🇪';
+            const locText = `${flag} ${currentUser.ciudad || 'Venezuela'}`;
+            if (document.getElementById('sidebar-city')) document.getElementById('sidebar-city').textContent = locText;
+            if (document.getElementById('profile-location-label')) document.getElementById('profile-location-label').textContent = locText;
+
+            const coins = Number(currentUser.dti_coins) || 0;
+            if (document.getElementById('user-coins')) document.getElementById('user-coins').textContent = coins;
+            if (document.getElementById('profile-coins-stat')) document.getElementById('profile-coins-stat').textContent = coins;
+            if (document.getElementById('coins-store-balance')) document.getElementById('coins-store-balance').textContent = coins;
+
+            if (document.getElementById('toggle-maker-status')) {
+                document.getElementById('toggle-maker-status').checked = !!currentUser.es_maker;
+            }
         }
 
         function handleLogoSecretClick() {
             logoClickCount++;
             clearTimeout(logoClickTimer);
-            logoClickTimer = setTimeout(() => { logoClickCount = 0; }, 1200);
+            logoClickTimer = setTimeout(() => { logoClickCount = 0; }, 900);
+
             if (logoClickCount >= 3) {
                 logoClickCount = 0;
                 if (currentUser.rol === 'admin' || currentUser.email === 'platayoro1515@gmail.com') {
                     switchView('workshop');
                     loadAdminOrders();
                     loadAdminManagementData();
-                    showToast('🔓 Acceso Admin verificado: Mi Taller');
+                    showToast('🔓 Acceso Admin concedido: Mi Taller');
                 } else {
                     switchView('feed');
                 }
-            } else {
+            } else if (logoClickCount === 1) {
                 switchView('feed');
             }
         }
@@ -1106,36 +1214,33 @@
 
         function switchView(viewName) {
             document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
-            const target = document.getElementById('view-' + viewName);
+            const target = document.getElementById(`view-${viewName}`);
             if (target) target.classList.remove('hidden');
 
             document.querySelectorAll('.nav-btn').forEach(btn => {
                 btn.classList.remove('nav-tab-active');
                 btn.classList.add('text-[#b0b3b8]');
             });
-            const navBtn = document.getElementById('nav-' + viewName);
-            if (navBtn) {
-                navBtn.classList.add('nav-tab-active');
-                navBtn.classList.remove('text-[#b0b3b8]');
+            const activeNav = document.getElementById(`nav-${viewName}`);
+            if (activeNav) {
+                activeNav.classList.add('nav-tab-active');
+                activeNav.classList.remove('text-[#b0b3b8]');
             }
 
-            if (viewName === 'studio' && !threeSceneInitialized) {
-                setTimeout(initThreeStudioViewer, 80);
+            if (viewName === 'studio') setTimeout(initThreeStudioViewer, 80);
+            if (viewName === 'workshop') {
+                loadAdminOrders();
+                loadAdminManagementData();
             }
-            if (viewName === 'profile') {
-                loadUserOrdersAndDownloads();
-            }
+            if (viewName === 'profile') loadUserOrdersAndDownloads();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         // =========================================================
-        // 3. MOTOR MULTI-TASA BINACIONAL (VZLA BCV/BINANCE & COL COP)
+        // 3. MOTOR MULTI-TASA BINACIONAL (VENEZUELA & COLOMBIA)
         // =========================================================
         async function loadGlobalRatesFromSupabase() {
-            if (!sb) {
-                updateRatesUI();
-                return;
-            }
+            if (!sb) return;
             const { data } = await sb.from('configuracion_global').select('*').eq('id', 1).single();
             if (data) {
                 globalRates.bcv_usd = Number(data.tasa_bcv_usd) || 936.35;
@@ -1143,17 +1248,18 @@
                 globalRates.binance = Number(data.tasa_binance_ve) || 985.00;
                 globalRates.cop = Number(data.tasa_co_cop) || 4250;
                 globalRates.gemini_key = data.gemini_api_key || '';
-                if (Array.isArray(data.maquinas_json) && data.maquinas_json.length > 0) {
-                    myPrinters = data.maquinas_json;
-                }
-                if (Array.isArray(data.notas_socios)) {
-                    partnerNotes = data.notas_socios;
-                }
+                if (Array.isArray(data.maquinas_json) && data.maquinas_json.length > 0) myPrinters = data.maquinas_json;
+                if (Array.isArray(data.notas_socios)) partnerNotes = data.notas_socios;
+
+                if (document.getElementById('admin-rate-bcv-usd')) document.getElementById('admin-rate-bcv-usd').value = globalRates.bcv_usd;
+                if (document.getElementById('admin-rate-bcv-eur')) document.getElementById('admin-rate-bcv-eur').value = globalRates.bcv_eur;
+                if (document.getElementById('admin-rate-binance')) document.getElementById('admin-rate-binance').value = globalRates.binance;
+                if (document.getElementById('admin-rate-cop')) document.getElementById('admin-rate-cop').value = globalRates.cop;
             }
             updateRatesUI();
         }
 
-        function setCountry(country, notify = true) {
+        function setCountry(country) {
             activeCountry = country;
             const btnVE = document.getElementById('btn-country-VE');
             const btnCO = document.getElementById('btn-country-CO');
@@ -1161,104 +1267,110 @@
             const veSummary = document.getElementById('ve-rates-summary');
 
             if (country === 'VE') {
-                if (btnVE) btnVE.className = 'px-2.5 py-1 rounded-full bg-[#1877f2] text-white transition';
-                if (btnCO) btnCO.className = 'px-2.5 py-1 rounded-full text-[#b0b3b8] hover:text-white transition';
+                btnVE.className = 'px-2.5 py-1 rounded-full bg-[#1877f2] text-white transition';
+                btnCO.className = 'px-2.5 py-1 rounded-full text-[#b0b3b8] hover:text-white transition';
                 if (veSelector) veSelector.classList.remove('hidden');
                 if (veSummary) veSummary.classList.remove('hidden');
                 if (document.getElementById('checkout-method-title')) {
-                    document.getElementById('checkout-method-title').textContent = '📲 Datos Pago Móvil / Binance Venezuela:';
+                    document.getElementById('checkout-method-title').textContent = '📲 Datos Pago Móvil Venezuela:';
                     document.getElementById('checkout-method-details').innerHTML = 'Banco: <strong class="text-white">Banesco (0134)</strong> • Tel: <strong class="text-white">0412-5559876</strong> • CI/RIF: <strong class="text-white">V-24.555.123</strong>';
                 }
             } else {
-                if (btnCO) btnCO.className = 'px-2.5 py-1 rounded-full bg-amber-500 text-black transition';
-                if (btnVE) btnVE.className = 'px-2.5 py-1 rounded-full text-[#b0b3b8] hover:text-white transition';
+                btnCO.className = 'px-2.5 py-1 rounded-full bg-amber-500 text-black transition';
+                btnVE.className = 'px-2.5 py-1 rounded-full text-[#b0b3b8] hover:text-white transition';
                 if (veSelector) veSelector.classList.add('hidden');
                 if (veSummary) veSummary.classList.add('hidden');
                 if (document.getElementById('checkout-method-title')) {
-                    document.getElementById('checkout-method-title').textContent = '🇨🇴 Datos Nequi / Daviplata / Bancolombia:';
-                    document.getElementById('checkout-method-details').innerHTML = 'Nequi / Daviplata: <strong class="text-white">310-555-8942</strong> • Titular: <strong class="text-white">DTI Store 3D SAS</strong>';
+                    document.getElementById('checkout-method-title').textContent = '🇨🇴 Datos Nequi / Bancolombia:';
+                    document.getElementById('checkout-method-details').innerHTML = 'Nequi / Daviplata: <strong class="text-white">310-555-8921</strong> • Ahorros Bancolombia: <strong class="text-white">458-000192-11</strong>';
                 }
             }
             updateRatesUI();
-            if (notify) showToast(country === 'VE' ? '🇻🇪 Moneda cambiada a Bolívares (Bs.)' : '🇨🇴 Moneda cambiada a Pesos Colombianos (COP)');
+            refreshAllPrices();
         }
 
         function selectVeRateType(type) {
             activeVeRateType = type;
-            ['bcv_usd', 'bcv_eur', 'binance'].forEach(k => {
-                const btn = document.getElementById('rate-btn-' + k);
-                if (!btn) return;
-                btn.className = k === type
+            ['bcv_usd', 'bcv_eur', 'binance'].forEach(t => {
+                const b = document.getElementById(`rate-btn-${t}`);
+                if (!b) return;
+                b.className = t === type
                     ? 'py-1 rounded bg-[#1877f2] text-white transition'
                     : 'py-1 rounded text-[#b0b3b8] hover:text-white transition';
             });
             updateRatesUI();
+            refreshAllPrices();
         }
 
-        function getActiveRateMultiplier() {
-            if (activeCountry === 'CO') return globalRates.cop;
-            if (activeVeRateType === 'bcv_eur') return globalRates.bcv_eur;
-            if (activeVeRateType === 'binance') return globalRates.binance;
-            return globalRates.bcv_usd;
+        function updateRatesUI() {
+            const disp = document.getElementById('exchange-rate-display');
+            const suffix = document.getElementById('currency-suffix');
+            const label = document.getElementById('rate-label');
+
+            if (activeCountry === 'VE') {
+                const rateVal = globalRates[activeVeRateType] || globalRates.bcv_usd;
+                const labelMap = { bcv_usd: '1 USD (BCV) =', bcv_eur: '1 EUR (BCV) =', binance: '1 USDT (Binance) =' };
+                if (label) label.textContent = labelMap[activeVeRateType];
+                if (disp) disp.textContent = rateVal.toFixed(2);
+                if (suffix) suffix.textContent = 'Bs.';
+            } else {
+                if (label) label.textContent = '1 USD (TRM) =';
+                if (disp) disp.textContent = Math.round(globalRates.cop).toLocaleString('es-CO');
+                if (suffix) suffix.textContent = 'COP';
+            }
+
+            if (document.getElementById('lbl-bcv-usd')) document.getElementById('lbl-bcv-usd').textContent = `Bs. ${globalRates.bcv_usd.toFixed(2)}`;
+            if (document.getElementById('lbl-bcv-eur')) document.getElementById('lbl-bcv-eur').textContent = `Bs. ${globalRates.bcv_eur.toFixed(2)}`;
+            if (document.getElementById('lbl-binance')) document.getElementById('lbl-binance').textContent = `Bs. ${globalRates.binance.toFixed(2)}`;
         }
 
         function formatPrice(usdAmount) {
             const usd = Number(usdAmount) || 0;
-            const mult = getActiveRateMultiplier();
-            if (activeCountry === 'CO') {
-                const cop = Math.round(usd * mult);
-                return `$${usd.toFixed(2)} (${cop.toLocaleString('es-CO')} COP)`;
-            }
-            const bs = (usd * mult).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            return `$${usd.toFixed(2)} (Bs. ${bs})`;
-        }
-
-        function updateRatesUI() {
-            const mult = getActiveRateMultiplier();
-            const rateDisplay = document.getElementById('exchange-rate-display');
-            const suffix = document.getElementById('currency-suffix');
-            const label = document.getElementById('rate-label');
-
-            if (activeCountry === 'CO') {
-                if (label) label.textContent = '1 USD (TRM) =';
-                if (rateDisplay) rateDisplay.textContent = globalRates.cop.toLocaleString('es-CO');
-                if (suffix) suffix.textContent = 'COP';
+            if (activeCountry === 'VE') {
+                const rate = globalRates[activeVeRateType] || globalRates.bcv_usd;
+                const bs = (usd * rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return `$${usd.toFixed(2)} • Bs. ${bs}`;
             } else {
-                const titles = { bcv_usd: '1 USD (BCV) =', bcv_eur: '1 EUR (BCV) =', binance: '1 USDT (P2P) =' };
-                if (label) label.textContent = titles[activeVeRateType];
-                if (rateDisplay) rateDisplay.textContent = mult.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                if (suffix) suffix.textContent = 'Bs.';
+                const cop = Math.round(usd * globalRates.cop).toLocaleString('es-CO');
+                return `$${usd.toFixed(2)} • $${cop} COP`;
             }
-
-            if (document.getElementById('lbl-bcv-usd')) document.getElementById('lbl-bcv-usd').textContent = 'Bs. ' + globalRates.bcv_usd.toLocaleString('es-VE', { minimumFractionDigits: 2 });
-            if (document.getElementById('lbl-bcv-eur')) document.getElementById('lbl-bcv-eur').textContent = 'Bs. ' + globalRates.bcv_eur.toLocaleString('es-VE', { minimumFractionDigits: 2 });
-            if (document.getElementById('lbl-binance')) document.getElementById('lbl-binance').textContent = 'Bs. ' + globalRates.binance.toLocaleString('es-VE', { minimumFractionDigits: 2 });
-
-            if (document.getElementById('admin-rate-bcv-usd')) document.getElementById('admin-rate-bcv-usd').value = globalRates.bcv_usd;
-            if (document.getElementById('admin-rate-bcv-eur')) document.getElementById('admin-rate-bcv-eur').value = globalRates.bcv_eur;
-            if (document.getElementById('admin-rate-binance')) document.getElementById('admin-rate-binance').value = globalRates.binance;
-            if (document.getElementById('admin-rate-cop')) document.getElementById('admin-rate-cop').value = globalRates.cop;
-
-            refreshAllPrices();
         }
 
         function refreshAllPrices() {
             document.querySelectorAll('.price-tag').forEach(el => {
-                const usd = parseFloat(el.getAttribute('data-usd') || 0);
-                el.textContent = formatPrice(usd);
+                const usd = parseFloat(el.getAttribute('data-usd'));
+                if (!isNaN(usd)) el.textContent = formatPrice(usd);
             });
             renderAutoMotoGrid();
             renderCatalogGrid();
             renderCartUI();
+            if (document.getElementById('quote-total')) recalculateSTLQuote();
         }
 
         // =========================================================
-        // 4. MURO SOCIAL INTERACTIVO (CON IMÁGENES) & MISIÓN COINS
+        // 4. MURO SOCIAL INTERACTIVO, IMÁGENES Y MISIÓN VIRAL COINS
         // =========================================================
+        async function uploadImageToStorage(file, prefix = 'img') {
+            if (!file) return '';
+            if (sb) {
+                const path = `${prefix}_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+                const { data: up } = await sb.storage.from('imagenes-3d').upload(path, file);
+                if (up) {
+                    const { data: pub } = sb.storage.from('imagenes-3d').getPublicUrl(path);
+                    if (pub?.publicUrl) return pub.publicUrl;
+                }
+            }
+            return await new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.readAsDataURL(file);
+            });
+        }
+
         function updatePostImageLabel(event) {
             const file = event.target.files?.[0];
             const lbl = document.getElementById('post-image-label');
-            if (lbl) lbl.textContent = file ? `📷 ${file.name.substring(0, 18)}...` : 'Adjuntar Imagen';
+            if (lbl) lbl.textContent = file ? `Foto: ${file.name.substring(0, 14)}...` : 'Adjuntar Imagen';
         }
 
         async function loadRealSocialPosts() {
@@ -1266,7 +1378,7 @@
                 renderSocialFeed();
                 return;
             }
-            const { data } = await sb.from('publicaciones').select('*').order('creado_en', { ascending: false }).limit(30);
+            const { data } = await sb.from('publicaciones').select('*').order('creado_en', { ascending: false });
             if (data) {
                 socialPosts = data.map(p => ({
                     id: p.id,
@@ -1274,11 +1386,9 @@
                     city: p.ciudad,
                     badge: p.badge || 'Comunidad DTI',
                     text: p.contenido,
-                    imageUrl: p.imagen_url || null,
-                    likes: p.likes || 0,
-                    prodTitle: p.producto_titulo,
-                    prodUsd: p.producto_usd,
-                    time: new Date(p.creado_en).toLocaleDateString('es-VE', { day: '2-digit', month: 'short' })
+                    imageUrl: p.imagen_url || '',
+                    likes: Number(p.likes) || 0,
+                    time: new Date(p.creado_en).toLocaleDateString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
                 }));
             }
             renderSocialFeed();
@@ -1293,12 +1403,10 @@
 
             if (list.length === 0) {
                 container.innerHTML = `
-                    <div class="fb-card rounded-xl p-8 text-center space-y-2">
-                        <div class="w-12 h-12 rounded-full bg-[#2d88ff]/15 text-[#2d88ff] flex items-center justify-center mx-auto">
-                            <i data-lucide="sparkles" class="w-6 h-6"></i>
-                        </div>
-                        <h3 class="font-display font-bold text-sm text-white">El muro de DTI.Store3d está listo</h3>
-                        <p class="text-xs text-[#b0b3b8] max-w-sm mx-auto">Aún no hay publicaciones. ¡Sé el primero en publicar un diseño STL, pedir un repuesto en tu ciudad o mostrar tu impresión 3D!</p>
+                    <div class="fb-card rounded-xl p-6 text-center space-y-2">
+                        <i data-lucide="sparkles" class="w-8 h-8 text-[#2d88ff] mx-auto"></i>
+                        <p class="text-sm font-bold text-white">El muro de DTI.Store3d está listo</p>
+                        <p class="text-xs text-[#b0b3b8]">Aún no hay publicaciones. ¡Sé el primero en publicar un diseño STL, pedir un repuesto en tu ciudad o mostrar tu impresión 3D!</p>
                     </div>
                 `;
                 lucide.createIcons();
@@ -1313,37 +1421,22 @@
                                 ${(p.author || 'DT').substring(0, 2).toUpperCase()}
                             </div>
                             <div>
-                                <p class="text-xs font-bold text-white flex items-center gap-1.5">
-                                    ${p.author}
-                                    <span class="px-2 py-0.5 rounded-full bg-[#2d88ff]/15 text-[#2d88ff] text-[10px] font-semibold">${p.badge}</span>
-                                </p>
-                                <p class="text-[11px] text-[#b0b3b8]">${p.city} • ${p.time || 'Reciente'}</p>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-bold text-white">${p.author}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-[#1877f2]/20 text-[#2d88ff] text-[10px] font-bold">${p.badge}</span>
+                                </div>
+                                <p class="text-[11px] text-[#b0b3b8]">📍 ${p.city} • ${p.time || 'Reciente'}</p>
                             </div>
                         </div>
                     </div>
-
                     <p class="text-xs text-[#e4e6eb] leading-relaxed whitespace-pre-line">${p.text}</p>
-
-                    ${p.imageUrl ? `<div class="rounded-xl overflow-hidden border border-[#393a3b] bg-[#18191a]"><img src="${p.imageUrl}" alt="Publicación 3D" class="w-full max-h-80 object-cover" onerror="this.style.display='none'"></div>` : ''}
-
-                    ${p.prodTitle ? `
-                        <div class="bg-[#18191a] rounded-xl p-3 border border-[#393a3b] flex items-center justify-between">
-                            <div>
-                                <p class="text-xs font-bold text-white">${p.prodTitle}</p>
-                                <p class="text-[11px] text-emerald-400 font-bold">${formatPrice(p.prodUsd)}</p>
-                            </div>
-                            <button onclick="addToCart('${p.prodTitle.replace(/'/g, '')}', ${p.prodUsd}, 'Publicación Comunidad')" class="px-3 py-1.5 rounded-lg bg-[#1877f2] hover:bg-[#166fe5] text-white text-xs font-bold">
-                                Comprar
-                            </button>
-                        </div>
-                    ` : ''}
-
+                    ${p.imageUrl ? `<img src="${p.imageUrl}" alt="Publicación 3D" class="w-full max-h-80 object-cover rounded-xl border border-[#393a3b]">` : ''}
                     <div class="flex items-center justify-between pt-2 border-t border-[#393a3b] text-xs text-[#b0b3b8]">
-                        <button onclick="likeSocialPost('${p.id}')" class="flex items-center gap-1.5 hover:text-[#2d88ff] transition">
+                        <button onclick="likeSocialPost('${p.id}')" class="flex items-center gap-1.5 hover:text-[#2d88ff] transition font-semibold">
                             <i data-lucide="thumbs-up" class="w-4 h-4"></i> Me gusta (${p.likes})
                         </button>
-                        <button onclick="switchView('makers')" class="flex items-center gap-1.5 hover:text-emerald-400 transition">
-                            <i data-lucide="printer" class="w-4 h-4"></i> Cotizar en mi ciudad
+                        <button onclick="switchView('makers')" class="flex items-center gap-1.5 hover:text-emerald-400 transition font-semibold">
+                            <i data-lucide="message-circle" class="w-4 h-4"></i> Contactar Maker
                         </button>
                     </div>
                 </article>
@@ -1355,47 +1448,22 @@
             const input = document.getElementById('new-post-text');
             const imgInput = document.getElementById('new-post-image');
             const text = input.value.trim();
-            if (!text) return showToast('Escribe algo antes de publicar');
+            if (!text) return showToast('Escribe un mensaje para publicar en el muro');
 
-            let imageUrl = null;
-            if (imgInput && imgInput.files && imgInput.files[0]) {
-                const file = imgInput.files[0];
-                if (sb) {
-                    const path = `post_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
-                    const { data: upData } = await sb.storage.from('imagenes-3d').upload(path, file);
-                    if (upData) {
-                        const { data: pubData } = sb.storage.from('imagenes-3d').getPublicUrl(path);
-                        imageUrl = pubData?.publicUrl || null;
-                    }
-                }
-                if (!imageUrl) {
-                    imageUrl = URL.createObjectURL(file);
-                }
-            }
+            const imageUrl = imgInput?.files?.[0] ? await uploadImageToStorage(imgInput.files[0], 'post') : '';
 
             if (sb) {
-                const { data } = await sb.from('publicaciones').insert({
+                const { error } = await sb.from('publicaciones').insert({
                     autor_id: currentUser.id,
                     autor_nombre: currentUser.nombre,
                     ciudad: currentUser.ciudad || 'Venezuela',
                     badge: currentUser.rol === 'admin' ? 'Taller Oficial DTI' : (currentUser.es_maker ? 'Maker Verificado' : 'Comunidad DTI'),
                     contenido: text,
-                    imagen_url: imageUrl,
+                    imagen_url: imageUrl || null,
                     likes: 1
-                }).select().single();
-
-                if (data) {
-                    socialPosts.unshift({
-                        id: data.id,
-                        author: data.autor_nombre,
-                        city: data.ciudad,
-                        badge: data.badge,
-                        text: data.contenido,
-                        imageUrl: data.imagen_url,
-                        likes: 1,
-                        time: 'Ahora'
-                    });
-                }
+                });
+                if (error) return showToast('⚠️ Error Supabase (publicaciones): ' + error.message);
+                await loadRealSocialPosts();
             } else {
                 socialPosts.unshift({
                     id: Date.now(),
@@ -1407,25 +1475,26 @@
                     likes: 1,
                     time: 'Ahora'
                 });
+                renderSocialFeed();
             }
 
             input.value = '';
             if (imgInput) imgInput.value = '';
             if (document.getElementById('post-image-label')) document.getElementById('post-image-label').textContent = 'Adjuntar Imagen';
-            renderSocialFeed();
             incrementSocialMission();
-            showToast('✅ Publicación compartida en el muro');
+            showToast('🚀 ¡Publicación compartida en el muro!');
         }
 
-        async function likeSocialPost(id) {
-            const post = socialPosts.find(p => String(p.id) === String(id));
-            if (!post) return;
-            post.likes += 1;
-            renderSocialFeed();
-            incrementSocialMission();
-            if (sb && typeof id === 'string' && id.includes('-')) {
-                await sb.from('publicaciones').update({ likes: post.likes }).eq('id', id);
+        async function likeSocialPost(postId) {
+            const post = socialPosts.find(p => String(p.id) === String(postId));
+            if (post) {
+                post.likes += 1;
+                renderSocialFeed();
+                if (sb && typeof postId === 'string' && postId.includes('-')) {
+                    await sb.from('publicaciones').update({ likes: post.likes }).eq('id', postId);
+                }
             }
+            incrementSocialMission();
         }
 
         async function incrementSocialMission() {
@@ -1437,22 +1506,22 @@
             if (barEl) barEl.style.width = `${(socialMissionCount / 3) * 100}%`;
 
             if (socialMissionCount === 3) {
-                currentUser.dti_coins += 25;
+                currentUser.dti_coins = (Number(currentUser.dti_coins) || 0) + 25;
                 updateUserUI();
                 if (sb && currentUser.id) {
                     await sb.from('perfiles').update({ dti_coins: currentUser.dti_coins }).eq('id', currentUser.id);
                 }
-                showToast('🎉 ¡Misión completada! +25 DTI-Coins acreditados');
+                showToast('🎉 ¡Misión completada! Ganaste +25 DTI-Coins gratis');
             }
         }
 
-        function filterCatalogAndPosts(val) {
-            renderSocialFeed(val);
-            renderCatalogGrid(val);
+        function filterCatalogAndPosts(query) {
+            renderSocialFeed(query);
+            renderCatalogGrid(query);
         }
 
         // =========================================================
-        // 5. CATÁLOGO STL, AUTO & MOTO Y RED DE MAKERS
+        // 5. CATÁLOGOS AUTO/MOTO, TIENDA STL, MODAL DETALLE Y RESEÑAS
         // =========================================================
         async function loadProductsFromSupabase() {
             if (!sb) {
@@ -1467,7 +1536,10 @@
                     title: d.titulo,
                     mat: d.material || 'PETG / ABS',
                     detal: Number(d.precio_usd),
-                    mayor: Number(d.precio_mayor_usd || (d.precio_usd * 0.65).toFixed(2))
+                    mayor: Number(d.precio_mayor_usd || (d.precio_usd * 0.65).toFixed(2)),
+                    author: d.autor_nombre || 'Admin DTI Taller',
+                    city: d.ciudad || 'Venezuela / Colombia',
+                    imageUrl: d.imagen_url || ''
                 }));
                 if (dbAutoMoto.length > 0) autoMotoCatalog = dbAutoMoto;
 
@@ -1477,7 +1549,9 @@
                     cat: d.categoria || 'STL Verificado',
                     usd: Number(d.precio_usd),
                     author: d.autor_nombre || 'Creador DTI',
-                    url: d.archivo_url
+                    city: d.ciudad || 'Comunidad Verificada',
+                    url: d.archivo_url || '',
+                    imageUrl: d.imagen_url || ''
                 }));
                 if (dbStls.length > 0) stlProducts = dbStls;
             }
@@ -1487,14 +1561,14 @@
 
         function setAutoMotoTier(tier) {
             autoMotoTier = tier;
-            const btnDetal = document.getElementById('tier-detal');
-            const btnMayor = document.getElementById('tier-mayor');
+            const dBtn = document.getElementById('tier-detal');
+            const mBtn = document.getElementById('tier-mayor');
             if (tier === 'detal') {
-                btnDetal.className = 'px-3 py-1.5 rounded-lg bg-orange-600 text-white';
-                btnMayor.className = 'px-3 py-1.5 rounded-lg text-[#b0b3b8]';
+                dBtn.className = 'px-3 py-1.5 rounded-lg bg-orange-600 text-white';
+                mBtn.className = 'px-3 py-1.5 rounded-lg text-[#b0b3b8]';
             } else {
-                btnMayor.className = 'px-3 py-1.5 rounded-lg bg-emerald-600 text-white';
-                btnDetal.className = 'px-3 py-1.5 rounded-lg text-[#b0b3b8]';
+                mBtn.className = 'px-3 py-1.5 rounded-lg bg-orange-600 text-white';
+                dBtn.className = 'px-3 py-1.5 rounded-lg text-[#b0b3b8]';
             }
             renderAutoMotoGrid();
         }
@@ -1504,19 +1578,29 @@
             if (!grid) return;
             grid.innerHTML = autoMotoCatalog.map(item => {
                 const unitPrice = autoMotoTier === 'mayor' ? item.mayor : item.detal;
+                const totalUsd = autoMotoTier === 'mayor' ? (item.mayor * 12) : item.detal;
                 const label = autoMotoTier === 'mayor' ? `${item.title} (Lote 12 Uds Mayor)` : `${item.title} (1 Ud Detal)`;
-                const totalUsd = autoMotoTier === 'mayor' ? unitPrice * 12 : unitPrice;
                 return `
-                    <div class="bg-[#18191a] rounded-xl p-3.5 border border-[#393a3b] flex flex-col justify-between gap-2.5">
-                        <div>
-                            <span class="text-[10px] px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-bold">${item.mat}</span>
-                            <h3 class="text-xs font-bold text-white mt-2">${item.title}</h3>
+                    <div class="bg-[#18191a] rounded-xl p-3.5 border border-[#393a3b] hover:border-orange-500/50 transition flex flex-col justify-between gap-2.5">
+                        <div onclick="openProductDetailModal('${item.id}', 'automoto')" class="cursor-pointer group">
+                            ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${item.title}" class="w-full h-36 object-cover rounded-lg mb-2.5 border border-[#393a3b]">` : ''}
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[10px] px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-bold">${item.mat}</span>
+                                <span class="text-[10px] text-amber-400 font-semibold">★ Ver creador y reseñas</span>
+                            </div>
+                            <h3 class="text-xs font-bold text-white group-hover:text-orange-300 transition mt-2">${item.title}</h3>
+                            <p class="text-[10px] text-[#b0b3b8] mt-0.5">Subido por: <strong class="text-white">${item.author || 'Admin DTI Taller'}</strong></p>
                             <p class="text-[11px] text-[#b0b3b8] mt-1">${autoMotoTier === 'mayor' ? 'Precio Mayorista (12 uds):' : 'Precio Unitario Detal:'}</p>
                             <p class="text-xs font-bold text-emerald-400">${formatPrice(unitPrice)} c/u</p>
                         </div>
-                        <button onclick="addToCart('${label.replace(/'/g, '')}', ${totalUsd}, '${item.mat}')" class="w-full py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold">
-                            ${autoMotoTier === 'mayor' ? 'Pedir Lote 12 Uds' : 'Agregar al Carrito'}
-                        </button>
+                        <div class="flex gap-1.5">
+                            <button onclick="openProductDetailModal('${item.id}', 'automoto')" class="px-2.5 py-2 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-amber-400 text-xs font-bold" title="Ver detalles y reseñas">
+                                ★
+                            </button>
+                            <button onclick="addToCart('${label.replace(/'/g, '')}', ${totalUsd}, '${item.mat}')" class="flex-1 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold">
+                                ${autoMotoTier === 'mayor' ? 'Pedir Lote 12 Uds' : 'Agregar al Carrito'}
+                            </button>
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -1530,65 +1614,165 @@
                 : stlProducts;
 
             grid.innerHTML = list.map(p => `
-                <div class="bg-[#18191a] rounded-xl p-3.5 border border-[#393a3b] flex flex-col justify-between gap-2.5">
-                    <div>
-                        <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">${p.cat}</span>
-                        <h3 class="text-xs font-bold text-white mt-2">${p.title}</h3>
-                        <p class="text-[10px] text-[#b0b3b8] mt-0.5">Por: ${p.author || 'DTI.Store3d'}</p>
+                <div class="bg-[#18191a] rounded-xl p-3.5 border border-[#393a3b] hover:border-cyan-500/50 transition flex flex-col justify-between gap-2.5">
+                    <div onclick="openProductDetailModal('${p.id}', 'stl')" class="cursor-pointer group">
+                        ${p.imageUrl ? `<img src="${p.imageUrl}" alt="${p.title}" class="w-full h-36 object-cover rounded-lg mb-2.5 border border-[#393a3b]">` : ''}
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">${p.cat}</span>
+                            <span class="text-[10px] text-amber-400 font-semibold">★ Creador & Reseñas</span>
+                        </div>
+                        <h3 class="text-xs font-bold text-white group-hover:text-cyan-300 transition mt-2">${p.title}</h3>
+                        <p class="text-[10px] text-[#b0b3b8] mt-0.5">Por: <strong class="text-white">${p.author || 'DTI.Store3d'}</strong></p>
                     </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-[#393a3b]">
+                    <div class="flex items-center justify-between pt-2 border-t border-[#393a3b] gap-1.5">
                         <span class="text-xs font-bold text-emerald-400">${formatPrice(p.usd)}</span>
-                        <button onclick="addToCart('Archivo STL: ${p.title.replace(/'/g, '')}', ${p.usd}, 'Descarga Digital STL', '${p.url || ''}')" class="px-3 py-1.5 rounded-lg bg-[#1877f2] hover:bg-[#166fe5] text-white text-xs font-bold">
-                            Comprar STL
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="openProductDetailModal('${p.id}', 'stl')" class="px-2.5 py-1.5 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-amber-400 text-xs font-bold" title="Ver información y calificaciones">
+                                ★
+                            </button>
+                            <button onclick="addToCart('Archivo STL: ${p.title.replace(/'/g, '')}', ${p.usd}, 'Descarga Digital STL', '${p.url || ''}')" class="px-3 py-1.5 rounded-lg bg-[#1877f2] hover:bg-[#166fe5] text-white text-xs font-bold">
+                                Comprar STL
+                            </button>
+                        </div>
                     </div>
                 </div>
             `).join('');
         }
 
-        async function publishUserSTL() {
-            const title = document.getElementById('pub-stl-title').value.trim();
-            const cat = document.getElementById('pub-stl-cat').value;
-            const usd = parseFloat(document.getElementById('pub-stl-price').value);
-            const fileInput = document.getElementById('pub-stl-file');
-            if (!title || isNaN(usd) || usd <= 0) return showToast('Completa el nombre y precio válido en USD');
+        // MODAL DE DETALLE DE PRODUCTO, CREADOR Y RESEÑAS
+        async function openProductDetailModal(id, type) {
+            const product = type === 'automoto'
+                ? autoMotoCatalog.find(i => String(i.id) === String(id))
+                : stlProducts.find(i => String(i.id) === String(id));
+            if (!product) return;
 
-            let fileUrl = null;
-            if (sb && fileInput && fileInput.files && fileInput.files[0]) {
-                const file = fileInput.files[0];
-                const path = `user_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
-                const { data: up } = await sb.storage.from('archivos-stl').upload(path, file);
-                if (up) {
-                    const { data: pub } = sb.storage.from('archivos-stl').getPublicUrl(path);
-                    fileUrl = pub?.publicUrl || null;
-                }
-            }
+            currentSelectedProduct = { ...product, type };
 
-            if (sb) {
-                await sb.from('productos').insert({
-                    titulo: title,
-                    categoria: cat,
-                    precio_usd: usd,
-                    tipo: 'stl',
-                    creador_id: currentUser.id,
-                    autor_nombre: currentUser.nombre,
-                    archivo_url: fileUrl
-                });
-                await loadProductsFromSupabase();
+            document.getElementById('modal-prod-category').textContent = type === 'automoto' ? (product.mat || 'Auto & Moto') : (product.cat || 'Tienda STL');
+            document.getElementById('modal-prod-title').textContent = product.title;
+
+            const priceVal = type === 'automoto'
+                ? (autoMotoTier === 'mayor' ? product.mayor * 12 : product.detal)
+                : product.usd;
+            document.getElementById('modal-prod-price').textContent = formatPrice(priceVal);
+
+            const imgEl = document.getElementById('modal-prod-img');
+            if (product.imageUrl) {
+                imgEl.src = product.imageUrl;
+                imgEl.classList.remove('hidden');
             } else {
-                stlProducts.unshift({ id: Date.now(), title, cat, usd, author: currentUser.nombre });
-                renderCatalogGrid();
+                imgEl.classList.add('hidden');
             }
-            document.getElementById('pub-stl-title').value = '';
-            document.getElementById('pub-stl-price').value = '';
-            if (fileInput) fileInput.value = '';
-            showToast('🚀 ¡Diseño STL publicado! Ganarás el 85% por cada venta');
-            switchView('catalog');
+
+            const authorName = product.author || 'Admin DTI Taller';
+            document.getElementById('modal-creator-name').innerHTML = `${authorName} <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px]">Verificado</span>`;
+            document.getElementById('modal-creator-avatar').textContent = authorName.substring(0, 2).toUpperCase();
+            document.getElementById('modal-creator-meta').textContent = `📍 ${product.city || 'Venezuela / Colombia'} • Calidad Verificada`;
+
+            const buyBtn = document.getElementById('modal-prod-buy-btn');
+            buyBtn.onclick = () => {
+                if (type === 'automoto') {
+                    const label = autoMotoTier === 'mayor' ? `${product.title} (Lote 12 Uds Mayor)` : `${product.title} (1 Ud Detal)`;
+                    addToCart(label, priceVal, product.mat);
+                } else {
+                    addToCart(`Archivo STL: ${product.title}`, product.usd, 'Descarga Digital STL', product.url || '');
+                }
+                closeProductDetailModal();
+            };
+
+            setReviewStars(5);
+            document.getElementById('product-detail-modal').classList.remove('hidden');
+            await loadProductReviews(product.id);
         }
 
+        function closeProductDetailModal() {
+            document.getElementById('product-detail-modal').classList.add('hidden');
+            currentSelectedProduct = null;
+        }
+
+        function setReviewStars(count) {
+            selectedReviewStars = count;
+            const labels = {
+                1: '1 estrella (Malo)',
+                2: '2 estrellas (Regular)',
+                3: '3 estrellas (Bueno)',
+                4: '4 estrellas (Muy Bueno)',
+                5: '5 estrellas (Excelente)'
+            };
+            document.getElementById('modal-selected-stars-label').textContent = labels[count] || '5 estrellas';
+            document.querySelectorAll('#modal-star-selector .star-btn').forEach((btn, idx) => {
+                btn.className = idx < count
+                    ? 'star-btn text-xl text-amber-400 hover:scale-110 transition'
+                    : 'star-btn text-xl text-zinc-600 hover:scale-110 transition';
+            });
+        }
+
+        async function loadProductReviews(productId) {
+            const listEl = document.getElementById('modal-reviews-list');
+            listEl.innerHTML = '<p class="text-xs text-[#b0b3b8]">Cargando reseñas...</p>';
+
+            let reviews = productReviewsCache[productId] || [];
+            if (sb) {
+                const { data } = await sb.from('resenas_productos')
+                    .select('*')
+                    .eq('producto_id', String(productId))
+                    .order('creado_en', { ascending: false });
+                if (data) reviews = data;
+            }
+
+            if (reviews.length === 0) {
+                document.getElementById('modal-prod-rating-avg').textContent = '5.0';
+                document.getElementById('modal-prod-reviews-count').textContent = '(Sé el primero en opinar)';
+                listEl.innerHTML = '<p class="text-xs text-[#b0b3b8] bg-[#18191a] p-3 rounded-xl border border-[#393a3b]">Aún no hay reseñas para este producto. ¡Deja tu calificación arriba!</p>';
+                return;
+            }
+
+            const avg = (reviews.reduce((sum, r) => sum + (Number(r.estrellas) || 5), 0) / reviews.length).toFixed(1);
+            document.getElementById('modal-prod-rating-avg').textContent = avg;
+            document.getElementById('modal-prod-reviews-count').textContent = `(${reviews.length} reseña${reviews.length > 1 ? 's' : ''})`;
+
+            listEl.innerHTML = reviews.map(r => `
+                <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-1">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-white">${r.autor_nombre}</span>
+                        <span class="text-xs text-amber-400">${'★'.repeat(Number(r.estrellas) || 5)}</span>
+                    </div>
+                    <p class="text-xs text-[#e4e6eb]">${r.comentario}</p>
+                </div>
+            `).join('');
+        }
+
+        async function submitProductReview() {
+            if (!currentSelectedProduct) return;
+            const input = document.getElementById('modal-review-comment');
+            const comment = input.value.trim();
+            if (!comment) return showToast('Escribe un comentario para publicar tu reseña');
+
+            const prodId = String(currentSelectedProduct.id);
+            const newRev = {
+                producto_id: prodId,
+                autor_id: currentUser.id,
+                autor_nombre: currentUser.nombre || 'Maker DTI',
+                estrellas: selectedReviewStars,
+                comentario: comment
+            };
+
+            if (sb) {
+                await sb.from('resenas_productos').insert(newRev);
+            }
+            if (!productReviewsCache[prodId]) productReviewsCache[prodId] = [];
+            productReviewsCache[prodId].unshift(newRev);
+
+            input.value = '';
+            showToast('⭐ ¡Gracias por tu calificación y reseña!');
+            await loadProductReviews(prodId);
+        }
+
+        // =========================================================
+        // 6. MAKERS LOCALES Y ESCROW PIN
+        // =========================================================
         async function loadRealMakersFromSupabase() {
             if (!sb) {
-                localMakers = [{ id: currentUser.id, name: 'Admin DTI Taller', city: 'Maracay, Aragua', country: '🇻🇪', machines: 'Bambu Lab / Ender PETG Pro' }];
                 renderMakersList();
                 return;
             }
@@ -1598,8 +1782,9 @@
                     id: m.id,
                     name: m.nombre,
                     city: m.ciudad || 'Venezuela',
-                    country: m.pais === 'CO' ? '🇨🇴' : '🇻🇪',
-                    machines: m.rol === 'admin' ? 'Taller Central Certificado (FDM + PETG)' : 'Maker Local Verificado'
+                    country: m.pais || 'VE',
+                    specialty: m.rol === 'admin' ? 'Taller Oficial DTI • Multi-Material' : 'Maker Verificado Local',
+                    rating: '5.0'
                 }));
             }
             renderMakersList();
@@ -1608,25 +1793,27 @@
         function renderMakersList() {
             const container = document.getElementById('makers-list-container');
             if (!container) return;
-            const cityFilter = document.getElementById('filter-maker-city')?.value || 'all';
-            const filtered = cityFilter === 'all'
+            const filter = document.getElementById('filter-maker-city')?.value || 'all';
+            const list = filter === 'all'
                 ? localMakers
-                : localMakers.filter(m => m.city.toLowerCase().includes(cityFilter.toLowerCase()));
+                : localMakers.filter(m => m.city.toLowerCase().includes(filter.toLowerCase()));
 
-            if (filtered.length === 0) {
-                container.innerHTML = `<p class="text-xs text-[#b0b3b8] p-3 bg-[#18191a] rounded-xl">Aún no hay Makers registrados en esa ciudad. ¡Activa tu impresora en Mi Perfil!</p>`;
+            if (list.length === 0) {
+                container.innerHTML = `<p class="text-xs text-[#b0b3b8] p-3 bg-[#18191a] rounded-xl">No hay Makers activos registrados en esta ciudad todavía. ¡Activa el modo "Tengo Impresora 3D" en Mi Perfil para ser el primero!</p>`;
                 return;
             }
 
-            container.innerHTML = filtered.map(m => `
+            container.innerHTML = list.map(m => `
                 <div class="bg-[#18191a] p-3.5 rounded-xl border border-[#393a3b] flex items-center justify-between gap-2">
                     <div>
-                        <p class="text-xs font-bold text-white">${m.country} ${m.name}</p>
-                        <p class="text-[11px] text-emerald-400 font-medium">${m.city} • ⚡ Entrega Local Hoy</p>
-                        <p class="text-[10px] text-[#b0b3b8]">${m.machines}</p>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-bold text-white">${m.name}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">★ ${m.rating}</span>
+                        </div>
+                        <p class="text-[11px] text-[#b0b3b8] mt-0.5">📍 ${m.city} • ${m.specialty}</p>
                     </div>
-                    <button onclick="addToCart('Impresión Local con ${m.name.replace(/'/g, '')}', 15.00, 'Entrega Local ${m.city}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap">
-                        Solicitar Pieza
+                    <button onclick="addToCart('Impresión Local con ${m.name.replace(/'/g, '')}', 15.00, 'Entrega Local Ciudad')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap">
+                        Solicitar Hoy
                     </button>
                 </div>
             `).join('');
@@ -1637,615 +1824,600 @@
             if (pin.length !== 4) return showToast('Ingresa el PIN de 4 dígitos de tu pedido');
             if (sb) {
                 const { data } = await sb.from('pedidos').select('*').eq('pin_entrega', pin).single();
-                if (!data) return showToast('❌ PIN incorrecto o pedido no encontrado');
+                if (!data) return showToast('❌ PIN no encontrado. Verifica el código en Mi Perfil.');
                 await sb.from('pedidos').update({ estado: 'entregado' }).eq('id', data.id);
+                showToast('✅ ¡Entrega confirmada! Fondos liberados al Maker.');
                 document.getElementById('escrow-pin-input').value = '';
-                showToast('✅ ¡Entrega confirmada! Pago Escrow liberado al Maker');
-            } else {
-                showToast('✅ PIN verificado');
             }
         }
 
-        // =========================================================
-        // 6. MOTORES GEOMÉTRICOS 3D REALES (THREE.JS STL LOADER/EXPORTER)
-        // =========================================================
-        let threeSceneInitialized = false;
-        let studioScene, studioCamera, studioRenderer, studioMesh;
-
-        function setStudioMode(mode) {
-            const textBox = document.getElementById('studio-text-box');
-            const imgBox = document.getElementById('studio-image-box');
-            const tabText = document.getElementById('studio-tab-text');
-            const tabImg = document.getElementById('studio-tab-image');
-            if (mode === 'text') {
-                textBox.classList.remove('hidden');
-                imgBox.classList.add('hidden');
-                tabText.className = 'py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white';
-                tabImg.className = 'py-2 rounded-lg text-xs font-bold text-[#b0b3b8]';
-            } else {
-                imgBox.classList.remove('hidden');
-                textBox.classList.add('hidden');
-                tabImg.className = 'py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white';
-                tabText.className = 'py-2 rounded-lg text-xs font-bold text-[#b0b3b8]';
+        async function toggleUserMakerStatus() {
+            const checked = document.getElementById('toggle-maker-status').checked;
+            currentUser.es_maker = checked;
+            if (sb && currentUser.id) {
+                await sb.from('perfiles').update({ es_maker: checked }).eq('id', currentUser.id);
             }
+            await loadRealMakersFromSupabase();
+            showToast(checked ? '🖨️ ¡Modo Maker activado! Ya apareces en tu ciudad.' : 'Modo Maker desactivado.');
         }
+
+        // =========================================================
+        // 7. PUBLICAR STL USUARIO Y COTIZADOR INSTANTÁNEO STL
+        // =========================================================
+        async function publishUserSTL() {
+            const title = document.getElementById('pub-stl-title').value.trim();
+            const cat = document.getElementById('pub-stl-cat').value;
+            const price = parseFloat(document.getElementById('pub-stl-price').value);
+            const fileInput = document.getElementById('pub-stl-file');
+            const imgInput = document.getElementById('pub-stl-image');
+
+            if (!title || isNaN(price) || price <= 0) return showToast('Completa el título y precio válido en USD');
+
+            let fileUrl = '';
+            if (fileInput?.files?.[0] && sb) {
+                const file = fileInput.files[0];
+                const path = `user_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+                const { data: up } = await sb.storage.from('archivos-stl').upload(path, file);
+                if (up) {
+                    const { data: pub } = sb.storage.from('archivos-stl').getPublicUrl(path);
+                    fileUrl = pub?.publicUrl || '';
+                }
+            }
+            const imageUrl = imgInput?.files?.[0] ? await uploadImageToStorage(imgInput.files[0], 'stl_cover') : '';
+
+            if (sb) {
+                const { error } = await sb.from('productos').insert({
+                    titulo: title,
+                    categoria: cat,
+                    tipo: 'stl',
+                    precio_usd: price,
+                    creador_id: currentUser.id,
+                    autor_nombre: currentUser.nombre,
+                    archivo_url: fileUrl || null,
+                    imagen_url: imageUrl || null
+                });
+                if (error) return showToast('⚠️ Error al publicar STL: ' + error.message);
+                await loadProductsFromSupabase();
+            } else {
+                stlProducts.unshift({
+                    id: 'stl-' + Date.now(),
+                    title,
+                    cat,
+                    usd: price,
+                    author: currentUser.nombre,
+                    city: currentUser.ciudad,
+                    url: fileUrl,
+                    imageUrl
+                });
+                renderCatalogGrid();
+            }
+
+            document.getElementById('pub-stl-title').value = '';
+            document.getElementById('pub-stl-price').value = '';
+            if (fileInput) fileInput.value = '';
+            if (imgInput) imgInput.value = '';
+            showToast('🎉 ¡Tu diseño STL ya está publicado en la Tienda!');
+            switchView('catalog');
+        }
+
+        let currentStlBaseGrams = 45;
+        function analyzeSTLFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            document.getElementById('quoter-filename').textContent = `Archivo cargado: ${file.name}`;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    if (window.THREE && THREE.STLLoader) {
+                        const loader = new THREE.STLLoader();
+                        const geom = loader.parse(e.target.result);
+                        geom.computeBoundingBox();
+                        const box = geom.boundingBox;
+                        const dx = (box.max.x - box.min.x).toFixed(1);
+                        const dy = (box.max.y - box.min.y).toFixed(1);
+                        const dz = (box.max.z - box.min.z).toFixed(1);
+                        const dimLbl = document.getElementById('quoter-dimensions-label');
+                        dimLbl.textContent = `Dimensiones reales: ${dx} x ${dy} x ${dz} mm`;
+                        dimLbl.classList.remove('hidden');
+                    }
+                } catch (err) {}
+                currentStlBaseGrams = Math.max(15, Math.min(450, Math.round(file.size / 18000)));
+                recalculateSTLQuote();
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function recalculateSTLQuote() {
+            const matRate = parseFloat(document.getElementById('quoter-material').value) || 0.16;
+            const infillMult = parseFloat(document.getElementById('quoter-infill').value) || 1;
+            const grams = Math.round(currentStlBaseGrams * infillMult);
+            const mins = Math.round(grams * 3.2);
+            const hrs = Math.floor(mins / 60);
+            const remMins = mins % 60;
+            const usdTotal = Math.max(3.50, grams * matRate);
+
+            document.getElementById('quote-grams').textContent = `${grams} g`;
+            document.getElementById('quote-hours').textContent = `${hrs}h ${remMins}m`;
+            document.getElementById('quote-total').textContent = formatPrice(usdTotal);
+        }
+
+        function orderQuotedSTL() {
+            const fname = document.getElementById('quoter-filename').textContent.replace('Archivo cargado: ', '');
+            const matRate = parseFloat(document.getElementById('quoter-material').value) || 0.16;
+            const infillMult = parseFloat(document.getElementById('quoter-infill').value) || 1;
+            const grams = Math.round(currentStlBaseGrams * infillMult);
+            const usdTotal = Math.max(3.50, grams * matRate);
+            addToCart(`Impresión STL: ${fname} (${grams}g)`, usdTotal, 'Cotización STL');
+        }
+
+        // =========================================================
+        // 8. ESTUDIO IA 3D (THREE.JS), LITOFANÍAS Y LLAVEROS (.STL)
+        // =========================================================
+        let threeScene, threeCamera, threeRenderer, threeMesh, isThreeInit = false;
 
         function initThreeStudioViewer() {
             const container = document.getElementById('threejs-canvas-container');
-            if (!container || threeSceneInitialized) return;
-            threeSceneInitialized = true;
+            if (!container || isThreeInit || !window.THREE) return;
+            isThreeInit = true;
 
-            studioScene = new THREE.Scene();
-            studioCamera = new THREE.PerspectiveCamera(45, container.clientWidth / (container.clientHeight || 280), 0.1, 1000);
-            studioCamera.position.set(0, 2, 5);
+            threeScene = new THREE.Scene();
+            threeCamera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            threeCamera.position.set(0, 1.5, 4);
 
-            studioRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-            studioRenderer.setSize(container.clientWidth || 500, container.clientHeight || 280);
-            container.innerHTML = '';
-            container.appendChild(studioRenderer.domElement);
+            threeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            threeRenderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(threeRenderer.domElement);
 
-            const light1 = new THREE.DirectionalLight(0xffffff, 1.2);
-            light1.position.set(5, 8, 5);
-            studioScene.add(light1);
-            studioScene.add(new THREE.AmbientLight(0x406080, 0.9));
+            const light1 = new THREE.DirectionalLight(0xffffff, 1.1);
+            light1.position.set(3, 5, 4);
+            threeScene.add(light1);
+            threeScene.add(new THREE.AmbientLight(0x60a5fa, 0.6));
 
-            const geo = new THREE.TorusKnotGeometry(1, 0.32, 100, 16);
-            const mat = new THREE.MeshStandardMaterial({ color: 0x2d88ff, metalness: 0.35, roughness: 0.35 });
-            studioMesh = new THREE.Mesh(geo, mat);
-            studioScene.add(studioMesh);
+            buildStudioMesh('helm');
 
-            let isDragging = false, prevX = 0, prevY = 0;
-            studioRenderer.domElement.addEventListener('mousedown', e => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+            let isDragging = false, prevX = 0;
+            container.addEventListener('mousedown', e => { isDragging = true; prevX = e.clientX; });
             window.addEventListener('mouseup', () => { isDragging = false; });
-            window.addEventListener('mousemove', e => {
-                if (!isDragging || !studioMesh) return;
-                studioMesh.rotation.y += (e.clientX - prevX) * 0.01;
-                studioMesh.rotation.x += (e.clientY - prevY) * 0.01;
-                prevX = e.clientX; prevY = e.clientY;
+            container.addEventListener('mousemove', e => {
+                if (isDragging && threeMesh) {
+                    threeMesh.rotation.y += (e.clientX - prevX) * 0.015;
+                    prevX = e.clientX;
+                }
             });
 
-            function animateStudio() {
-                requestAnimationFrame(animateStudio);
-                if (studioMesh && !isDragging) studioMesh.rotation.y += 0.008;
-                studioRenderer.render(studioScene, studioCamera);
+            function animate() {
+                requestAnimationFrame(animate);
+                if (threeMesh && !isDragging) threeMesh.rotation.y += 0.008;
+                threeRenderer.render(threeScene, threeCamera);
             }
-            animateStudio();
+            animate();
         }
 
-        async function generateReal3DPreview(preset) {
-            if (!threeSceneInitialized) initThreeStudioViewer();
-            if (preset === 'custom') {
-                if (currentUser.dti_coins < 15) return showToast('Necesitas 15 DTI-Coins. Recarga en la tienda de Coins');
+        function setStudioMode(mode) {
+            document.getElementById('studio-text-box').classList.toggle('hidden', mode !== 'text');
+            document.getElementById('studio-image-box').classList.toggle('hidden', mode !== 'image');
+            document.getElementById('studio-tab-text').className = mode === 'text' ? 'py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white' : 'py-2 rounded-lg text-xs font-bold text-[#b0b3b8]';
+            document.getElementById('studio-tab-image').className = mode === 'image' ? 'py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white' : 'py-2 rounded-lg text-xs font-bold text-[#b0b3b8]';
+        }
+
+        function buildStudioMesh(type) {
+            if (!threeScene) return;
+            if (threeMesh) threeScene.remove(threeMesh);
+            let geom;
+            if (type === 'gear') geom = new THREE.TorusKnotGeometry(0.85, 0.28, 100, 16);
+            else if (type === 'trophy') geom = new THREE.CylinderGeometry(0.4, 0.85, 1.6, 24);
+            else geom = new THREE.DodecahedronGeometry(1.1, 1);
+
+            const mat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, metalness: 0.35, roughness: 0.25 });
+            threeMesh = new THREE.Mesh(geom, mat);
+            threeScene.add(threeMesh);
+        }
+
+        async function generateReal3DPreview(type) {
+            initThreeStudioViewer();
+            if (type === 'custom') {
+                if ((Number(currentUser.dti_coins) || 0) < 15) {
+                    showToast('⚠️ Necesitas al menos 15 DTI-Coins. Recarga en la tienda.');
+                    switchView('coins');
+                    return;
+                }
                 currentUser.dti_coins -= 15;
                 updateUserUI();
                 if (sb && currentUser.id) {
                     await sb.from('perfiles').update({ dti_coins: currentUser.dti_coins }).eq('id', currentUser.id);
                 }
+                showToast('✨ Modelo 3D generado (-15 DTI-Coins)');
             }
-
-            if (studioMesh) studioScene.remove(studioMesh);
-            let geo;
-            if (preset === 'helm') geo = new THREE.SphereGeometry(1.3, 32, 24);
-            else if (preset === 'gear') geo = new THREE.CylinderGeometry(1.3, 1.3, 0.45, 16);
-            else if (preset === 'trophy') geo = new THREE.ConeGeometry(1.1, 2.1, 24);
-            else geo = new THREE.DodecahedronGeometry(1.35, 1);
-
-            studioMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x22d3ee, metalness: 0.3, roughness: 0.35 }));
-            studioScene.add(studioMesh);
-            showToast('✨ Malla 3D generada lista para exportar en .STL');
+            buildStudioMesh(type);
         }
 
-        function triggerSTLDownload(meshOrGroup, filename) {
+        function downloadGeneratedSTL() {
+            if (!threeMesh || !THREE.STLExporter) return showToast('Genera primero un modelo 3D');
             const exporter = new THREE.STLExporter();
-            const stlString = exporter.parse(meshOrGroup);
-            const blob = new Blob([stlString], { type: 'application/sla' });
+            const stlString = exporter.parse(threeMesh);
+            triggerSTLDownload(stlString, 'modelo_ia_dtistore3d.stl');
+        }
+
+        function previewLithophane(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = document.getElementById('litho-preview-img');
+                img.src = e.target.result;
+                img.classList.remove('hidden');
+                document.getElementById('litho-placeholder').classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function updateLithoPrice() {
+            const val = parseFloat(document.getElementById('litho-shape').value) || 16;
+            const tag = document.getElementById('litho-price-tag');
+            tag.setAttribute('data-usd', val.toFixed(2));
+            tag.textContent = formatPrice(val);
+        }
+
+        function exportRealLithophaneSTL() {
+            if (!window.THREE || !THREE.STLExporter) return;
+            const geom = new THREE.BoxGeometry(100, 100, 3.2, 24, 24, 1);
+            const mesh = new THREE.Mesh(geom);
+            const exporter = new THREE.STLExporter();
+            triggerSTLDownload(exporter.parse(mesh), 'litofania_dtistore3d.stl');
+            showToast('📥 Archivo .STL de Litofanía descargado');
+        }
+
+        function orderLithophane() {
+            const sel = document.getElementById('litho-shape');
+            const usd = parseFloat(sel.value) || 16;
+            const label = sel.options[sel.selectedIndex].text.split('(')[0].trim();
+            addToCart(`Litofanía 3D: ${label}`, usd, 'PLA Blanco Litofanía');
+        }
+
+        function updateKeychainPreview() {
+            const txt = document.getElementById('keychain-text').value || 'DTI 3D';
+            const colors = document.getElementById('keychain-colors').value;
+            const qty = parseInt(document.getElementById('keychain-qty').value) || 1;
+            const unitMap = { 1: 3.50, 12: 2.20, 50: 1.45 };
+            const total = (unitMap[qty] || 3.50) * qty;
+
+            document.getElementById('keychain-visual-text').textContent = txt.toUpperCase();
+            document.getElementById('keychain-summary-label').textContent = `${colors} • ${qty} ud(s)`;
+            const priceEl = document.getElementById('keychain-total-price');
+            priceEl.setAttribute('data-usd', total.toFixed(2));
+            priceEl.textContent = formatPrice(total);
+        }
+
+        function exportRealKeychainSTL() {
+            if (!window.THREE || !THREE.STLExporter) return;
+            const geom = new THREE.BoxGeometry(65, 22, 3.5);
+            const mesh = new THREE.Mesh(geom);
+            const exporter = new THREE.STLExporter();
+            triggerSTLDownload(exporter.parse(mesh), 'llavero_dtistore3d.stl');
+            showToast('📥 Archivo .STL de Llavero descargado');
+        }
+
+        function orderCustomKeychain() {
+            const txt = document.getElementById('keychain-text').value || 'DTI 3D';
+            const qty = parseInt(document.getElementById('keychain-qty').value) || 1;
+            const unitMap = { 1: 3.50, 12: 2.20, 50: 1.45 };
+            const total = (unitMap[qty] || 3.50) * qty;
+            addToCart(`Llaveros 3D "${txt}" (${qty} uds)`, total, 'PLA+ Bicolor');
+        }
+
+        function triggerSTLDownload(content, filename) {
+            const blob = new Blob([content], { type: 'application/octet-stream' });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
             link.download = filename;
             link.click();
         }
 
-        function downloadGeneratedSTL() {
-            if (!studioMesh) initThreeStudioViewer();
-            triggerSTLDownload(studioMesh, 'DTI_EstudioIA_Modelo3D.stl');
-            showToast('📥 Archivo .STL descargado');
-        }
-
-        // Litofanías 3D Reales
-        let lithoImageData = null;
-        function previewLithophane(event) {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                const img = document.getElementById('litho-preview-img');
-                img.src = e.target.result;
-                img.classList.remove('hidden');
-                document.getElementById('litho-placeholder').classList.add('hidden');
-
-                const tempImg = new Image();
-                tempImg.onload = function () {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = 80;
-                    canvas.height = 80;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(tempImg, 0, 0, 80, 80);
-                    lithoImageData = ctx.getImageData(0, 0, 80, 80);
-                };
-                tempImg.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function updateLithoPrice() {
-            const usd = parseFloat(document.getElementById('litho-shape').value);
-            const tag = document.getElementById('litho-price-tag');
-            tag.setAttribute('data-usd', usd);
-            tag.textContent = formatPrice(usd);
-        }
-
-        function exportRealLithophaneSTL() {
-            const segs = 79;
-            const geo = new THREE.PlaneGeometry(100, 100, segs, segs);
-            const pos = geo.attributes.position;
-            for (let i = 0; i < pos.count; i++) {
-                let depth = 1.6;
-                if (lithoImageData) {
-                    const idx = i * 4;
-                    const lum = (0.299 * lithoImageData.data[idx] + 0.587 * lithoImageData.data[idx + 1] + 0.114 * lithoImageData.data[idx + 2]) / 255;
-                    depth = 0.8 + (1 - lum) * 2.4;
-                }
-                pos.setZ(i, depth);
-            }
-            geo.computeVertexNormals();
-            const mesh = new THREE.Mesh(geo);
-            triggerSTLDownload(mesh, 'DTI_Litofania_3D.stl');
-            showToast('📥 Litofanía .STL generada desde tu foto');
-        }
-
-        function orderLithophane() {
-            const sel = document.getElementById('litho-shape');
-            const usd = parseFloat(sel.value);
-            const label = sel.options[sel.selectedIndex].text;
-            addToCart(`Litofanía Personalizada (${label})`, usd, 'Incluye impresión alta resolución');
-        }
-
-        // Llaveros 3D Reales
-        function updateKeychainPreview() {
-            const txt = document.getElementById('keychain-text').value || 'DTI 3D';
-            const colors = document.getElementById('keychain-colors').value;
-            const qty = parseInt(document.getElementById('keychain-qty').value);
-            const unitUsd = qty === 1 ? 3.50 : (qty === 12 ? 2.20 : 1.45);
-            const total = unitUsd * qty;
-
-            document.getElementById('keychain-visual-text').textContent = txt.toUpperCase();
-            document.getElementById('keychain-summary-label').textContent = `${colors} • Incluye argolla metálica`;
-            const priceEl = document.getElementById('keychain-total-price');
-            priceEl.setAttribute('data-usd', total);
-            priceEl.textContent = formatPrice(total);
-        }
-
-        function exportRealKeychainSTL() {
-            const group = new THREE.Group();
-            const base = new THREE.Mesh(new THREE.BoxGeometry(65, 22, 2.4));
-            const ring = new THREE.Mesh(new THREE.TorusGeometry(4.5, 1.5, 12, 24));
-            ring.position.set(-34, 0, 0);
-            group.add(base);
-            group.add(ring);
-            triggerSTLDownload(group, 'DTI_Llavero_Personalizado.stl');
-            showToast('📥 Llavero .STL descargado');
-        }
-
-        function orderCustomKeychain() {
-            const txt = document.getElementById('keychain-text').value || 'DTI 3D';
-            const colors = document.getElementById('keychain-colors').value;
-            const qty = parseInt(document.getElementById('keychain-qty').value);
-            const unitUsd = qty === 1 ? 3.50 : (qty === 12 ? 2.20 : 1.45);
-            addToCart(`Llaveros 3D "${txt}" (${qty} uds)`, unitUsd * qty, colors);
-        }
-
-        // Cotizador Instantáneo STL Real
-        let quotedBaseGrams = 45;
-        function simulateSTLAnalysis(event) {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                try {
-                    const loader = new THREE.STLLoader();
-                    const geo = loader.parse(e.target.result);
-                    geo.computeBoundingBox();
-                    const box = geo.boundingBox;
-                    const dx = (box.max.x - box.min.x).toFixed(1);
-                    const dy = (box.max.y - box.min.y).toFixed(1);
-                    const dz = (box.max.z - box.min.z).toFixed(1);
-
-                    const pos = geo.attributes.position;
-                    let vol = 0;
-                    const p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3();
-                    for (let i = 0; i < pos.count; i += 3) {
-                        p1.fromBufferAttribute(pos, i);
-                        p2.fromBufferAttribute(pos, i + 1);
-                        p3.fromBufferAttribute(pos, i + 2);
-                        vol += p1.dot(p2.cross(p3)) / 6.0;
-                    }
-                    const cm3 = Math.max(5, Math.abs(vol) / 1000);
-                    quotedBaseGrams = Math.round(cm3 * 0.45);
-
-                    document.getElementById('stl-dimensions-badge').classList.remove('hidden');
-                    document.getElementById('stl-dimensions-text').textContent = `${dx} × ${dy} × ${dz} mm`;
-                    recalculateSTLQuote();
-                    showToast('✅ Archivo .STL analizado con precisión geométrica');
-                } catch (err) {
-                    quotedBaseGrams = Math.max(15, Math.round(file.size / 18000));
-                    recalculateSTLQuote();
-                }
-            };
-            reader.readAsArrayBuffer(file);
-        }
-
-        function recalculateSTLQuote() {
-            const matRate = parseFloat(document.getElementById('quoter-material').value);
-            const infillMult = parseFloat(document.getElementById('quoter-infill').value);
-            const grams = Math.round(quotedBaseGrams * infillMult);
-            const totalUsd = Math.max(3.50, grams * matRate);
-            const mins = Math.round(grams * 3.2);
-            const hrs = Math.floor(mins / 60);
-            const remMins = mins % 60;
-
-            document.getElementById('quote-grams').textContent = `${grams} g`;
-            document.getElementById('quote-hours').textContent = `${hrs}h ${remMins}m`;
-            document.getElementById('quote-total').textContent = formatPrice(totalUsd);
-            document.getElementById('quote-total').setAttribute('data-usd', totalUsd.toFixed(2));
-        }
-
-        function orderQuotedSTL() {
-            const totalUsd = parseFloat(document.getElementById('quote-total').getAttribute('data-usd') || 7.20);
-            const grams = document.getElementById('quote-grams').textContent;
-            addToCart(`Impresión 3D STL Cotizado (${grams})`, totalUsd, 'Servicio Impresión 3D');
-        }
-
         // =========================================================
-        // 7. CARRITO DE COMPRAS, CHECKOUT Y DESCARGAS / COINS
+        // 9. CARRITO, CHECKOUT, APROBACIÓN ADMIN Y DESCARGAS STL
         // =========================================================
-        function toggleCartDrawer() {
-            document.getElementById('cart-drawer').classList.toggle('hidden');
-        }
-
-        function addToCart(title, usd, detail = '', fileUrl = '') {
-            cartItems.push({ id: Date.now() + Math.random(), title, usd: Number(usd), detail, fileUrl });
+        function addToCart(title, usd, detail = '', downloadUrl = '') {
+            cartItems.push({ title, usd: Number(usd), detail, downloadUrl });
             renderCartUI();
             showToast(`🛒 Agregado: ${title}`);
         }
 
-        function removeFromCart(id) {
-            cartItems = cartItems.filter(i => i.id !== id);
+        function removeFromCart(index) {
+            cartItems.splice(index, 1);
+            renderCartUI();
+        }
+
+        function toggleCartDrawer() {
+            document.getElementById('cart-drawer').classList.toggle('hidden');
             renderCartUI();
         }
 
         function renderCartUI() {
             const badge = document.getElementById('cart-badge');
             const list = document.getElementById('cart-items-list');
-            const totalEl = document.getElementById('cart-total-display');
+            const totalDisp = document.getElementById('cart-total-display');
 
-            if (badge) {
-                if (cartItems.length > 0) {
-                    badge.textContent = cartItems.length;
-                    badge.classList.remove('hidden');
-                } else {
-                    badge.classList.add('hidden');
-                }
+            if (cartItems.length > 0) {
+                badge.textContent = cartItems.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
             }
-
-            const sumUsd = cartItems.reduce((acc, i) => acc + i.usd, 0);
-            if (totalEl) totalEl.textContent = formatPrice(sumUsd);
 
             if (!list) return;
             if (cartItems.length === 0) {
-                list.innerHTML = `<p class="text-xs text-[#b0b3b8] text-center py-6">Tu carrito está vacío. Agrega piezas, STL o DTI-Coins.</p>`;
+                list.innerHTML = `<p class="text-xs text-[#b0b3b8] text-center py-8">Tu carrito está vacío.</p>`;
+                totalDisp.textContent = formatPrice(0);
                 return;
             }
 
-            list.innerHTML = cartItems.map(i => `
-                <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] flex items-center justify-between gap-2">
-                    <div>
-                        <p class="text-xs font-bold text-white">${i.title}</p>
-                        <p class="text-[10px] text-[#b0b3b8]">${i.detail}</p>
-                        <p class="text-xs font-bold text-emerald-400 mt-0.5">${formatPrice(i.usd)}</p>
+            let sumUsd = 0;
+            list.innerHTML = cartItems.map((item, i) => {
+                sumUsd += item.usd;
+                return `
+                    <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] flex items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-white">${item.title}</p>
+                            <p class="text-[11px] text-[#b0b3b8]">${item.detail} • <span class="text-emerald-400 font-bold">${formatPrice(item.usd)}</span></p>
+                        </div>
+                        <button onclick="removeFromCart(${i})" class="p-1.5 text-rose-400 hover:bg-rose-500/10 rounded-lg"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
-                    <button onclick="removeFromCart(${i.id})" class="text-rose-400 hover:text-rose-300 text-xs font-bold px-2">Quitar</button>
-                </div>
-            `).join('');
+                `;
+            }).join('');
+            totalDisp.textContent = formatPrice(sumUsd);
+            lucide.createIcons();
         }
 
         async function confirmOrderWhatsApp() {
-            if (cartItems.length === 0) return showToast('Tu carrito está vacío');
-            const ref = document.getElementById('checkout-ref').value.trim();
-            if (!ref) return showToast('Ingresa los 6 dígitos de referencia de pago');
-
+            if (cartItems.length === 0) return showToast('Agrega al menos un producto al carrito');
+            const ref = document.getElementById('checkout-ref').value.trim() || 'SIN-REF';
             const shipping = document.getElementById('checkout-shipping').value;
-            const sumUsd = cartItems.reduce((acc, i) => acc + i.usd, 0);
+            const totalUsd = cartItems.reduce((acc, i) => acc + i.usd, 0);
             const pin = String(Math.floor(1000 + Math.random() * 9000));
 
             let coinsToCredit = 0;
             cartItems.forEach(item => {
                 if (item.title.includes('100 DTI-Coins')) coinsToCredit += 100;
-                else if (item.title.includes('350 DTI-Coins')) coinsToCredit += 350;
-                else if (item.title.includes('1,000 DTI-Coins')) coinsToCredit += 1000;
+                if (item.title.includes('350 DTI-Coins')) coinsToCredit += 350;
+                if (item.title.includes('1,000 DTI-Coins')) coinsToCredit += 1000;
             });
 
-            const itemsSnapshot = cartItems.map(i => ({
-                title: i.title,
-                usd: i.usd,
-                detail: i.detail,
-                fileUrl: i.fileUrl || ''
-            }));
-
             if (sb) {
-                await sb.from('pedidos').insert({
+                const { error } = await sb.from('pedidos').insert({
                     comprador_id: currentUser.id,
                     comprador_email: currentUser.email,
-                    monto_usd: sumUsd,
+                    monto_usd: totalUsd,
                     referencia_pago: ref,
-                    ciudad_entrega: `${currentUser.ciudad || 'Venezuela'} (${shipping})`,
+                    ciudad_entrega: `${currentUser.ciudad || 'Vzla'} (${shipping})`,
                     pin_entrega: pin,
                     estado: 'verificando_pago',
-                    detalle_items: itemsSnapshot,
+                    detalle_items: cartItems,
                     coins_acreditados: coinsToCredit
                 });
-                await loadUserOrdersAndDownloads();
+                if (error) return showToast('⚠️ Error al guardar pedido: ' + error.message);
             }
 
             cartItems = [];
-            document.getElementById('checkout-ref').value = '';
             renderCartUI();
             toggleCartDrawer();
-            showToast(`✅ ¡Pedido registrado! Tu PIN Escrow es: ${pin}`);
+            showToast(`✅ ¡Pedido registrado! Tu PIN Escrow es ${pin}. Revisa Mi Perfil.`);
+            loadUserOrdersAndDownloads();
         }
 
         async function loadUserOrdersAndDownloads() {
-            const container = document.getElementById('user-orders-history-list');
-            if (!sb || !container || !currentUser.id) return;
-            const { data } = await sb.from('pedidos').select('*').eq('comprador_id', currentUser.id).order('creado_en', { ascending: false });
-            if (document.getElementById('profile-orders-stat')) {
-                document.getElementById('profile-orders-stat').textContent = data ? data.length : 0;
-            }
+            const box = document.getElementById('user-orders-history-list');
+            if (!box || !sb || !currentUser.id) return;
+
+            const { data } = await sb.from('pedidos')
+                .select('*')
+                .eq('comprador_id', currentUser.id)
+                .order('creado_en', { ascending: false });
+
             if (!data || data.length === 0) {
-                container.innerHTML = `<p class="text-[#b0b3b8]">Aún no has realizado pedidos.</p>`;
+                box.innerHTML = `<p class="text-[#b0b3b8]">Aún no has realizado pedidos.</p>`;
                 return;
             }
-            container.innerHTML = data.map(o => {
-                const items = Array.isArray(o.detalle_items) ? o.detalle_items : [];
-                const isApproved = o.estado === 'aprobado' || o.estado === 'entregado';
-                const itemsHtml = items.map(it => {
-                    const hasDownload = isApproved && (it.title.includes('STL') || it.fileUrl);
-                    return `
-                        <div class="flex items-center justify-between text-[11px] text-[#e4e6eb] pt-1">
-                            <span>• ${it.title}</span>
-                            ${hasDownload
-                                ? (it.fileUrl
-                                    ? `<a href="${it.fileUrl}" target="_blank" download class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px]">Descargar .STL</a>`
-                                    : `<button onclick="downloadGeneratedSTL()" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px]">Descargar .STL</button>`)
-                                : ''}
-                        </div>
-                    `;
-                }).join('');
 
+            if (document.getElementById('profile-orders-stat')) {
+                document.getElementById('profile-orders-stat').textContent = data.length;
+            }
+
+            box.innerHTML = data.map(o => {
+                const isApproved = o.estado === 'aprobado' || o.estado === 'entregado';
+                const items = Array.isArray(o.detalle_items) ? o.detalle_items : [];
+                const stlItems = items.filter(it => it.downloadUrl || (it.title && it.title.toLowerCase().includes('stl')));
                 return `
-                    <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-1.5">
+                    <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="font-bold text-white">$${Number(o.monto_usd).toFixed(2)} USD • Ref: <span class="text-cyan-400">${o.referencia_pago}</span></span>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isApproved ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">
-                                ${o.estado === 'verificando_pago' ? 'Verificando Pago' : (o.estado === 'aprobado' ? 'Pago Aprobado' : 'Entregado')}
+                            <span class="font-bold text-white">$${Number(o.monto_usd).toFixed(2)} • Ref: ${o.referencia_pago}</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isApproved ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-300'}">
+                                ${isApproved ? 'PAGO APROBADO' : 'VERIFICANDO PAGO'}
                             </span>
                         </div>
-                        <p class="text-[11px] text-[#b0b3b8]">PIN Entrega Escrow: <strong class="text-white font-mono">${o.pin_entrega}</strong> • ${o.ciudad_entrega}</p>
-                        ${itemsHtml}
+                        <p class="text-[11px] text-[#b0b3b8]">PIN Entrega Escrow: <strong class="text-cyan-400 font-mono">${o.pin_entrega}</strong> • ${items.map(i => i.title).join(', ') || 'Pedido DTI'}</p>
+                        ${isApproved && stlItems.length > 0 ? stlItems.map(st => `
+                            <a href="${st.downloadUrl || '#'}" target="_blank" download class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">
+                                Descargar .STL (${st.title})
+                            </a>
+                        `).join(' ') : ''}
                     </div>
                 `;
             }).join('');
         }
 
         // =========================================================
-        // 8. DOCTOR 3D IA UNIFICADO Y PANEL ADMIN
+        // 10. DOCTOR & ASESOR MAESTRO 3D IA (UNIFICADO CON GEMINI)
         // =========================================================
         let aiChatHistory = [];
-
-        async function callGeminiBackend(message, useHistory = true) {
-            const ratesInfo = `Dólar BCV: ${globalRates.bcv_usd} Bs, Euro BCV: ${globalRates.bcv_eur} Bs, Binance: ${globalRates.binance} Bs, Colombia COP: ${globalRates.cop}`;
-            try {
-                const res = await fetch('/api/gemini-chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        mode: 'doctor_asesor_unificado',
-                        message,
-                        history: useHistory ? aiChatHistory : [],
-                        contextRates: ratesInfo,
-                        customKey: globalRates.gemini_key
-                    })
-                });
-                const data = await res.json();
-                if (res.ok && data.reply) return { ok: true, reply: data.reply };
-                return { ok: false, error: data.error || 'Clave API inválida o no configurada' };
-            } catch (e) {
-                return { ok: false, error: e.message };
-            }
-        }
-
-        async function askDoctor3D(issue) {
-            const box = document.getElementById('doctor-diagnosis-box');
-            const prompts = {
-                warping: 'Mi pieza 3D tiene esquinas levantadas (warping). Dame el diagnóstico técnico paso a paso para PLA y PETG.',
-                stringing: 'Mi impresora 3D deja muchos hilos finos (stringing) entre piezas. Dame la solución exacta de retracción y temperatura.',
-                adhesion: 'La primera capa de mi impresión 3D no se pega bien a la cama. Dame los pasos exactos para solucionarlo.'
-            };
-            box.textContent = '🩺 Doctor 3D IA analizando parámetros de impresión...';
-            const res = await callGeminiBackend(prompts[issue], false);
-            box.textContent = res.ok ? res.reply : `⚠️ Configura tu clave AIzaSy... de Google AI Studio (${res.error})`;
-            box.scrollTop = 0;
-        }
-
-        async function askDoctor3DCustom() {
-            const input = document.getElementById('doctor-custom-input');
-            const box = document.getElementById('doctor-diagnosis-box');
-            const query = input.value.trim();
-            if (!query) return showToast('Describe el problema de tu impresora 3D');
-            input.value = '';
-            box.textContent = '🩺 Doctor 3D IA diagnosticando tu caso...';
-            const res = await callGeminiBackend(query, false);
-            box.textContent = res.ok ? res.reply : `⚠️ Configura tu clave AIzaSy... de Google AI Studio (${res.error})`;
-            box.scrollTop = 0;
-        }
 
         function toggleAIChat() {
             document.getElementById('ai-chat-window').classList.toggle('hidden');
         }
 
+        async function callMasterGeminiAI(userPrompt) {
+            aiChatHistory.push({ role: 'user', parts: [{ text: userPrompt }] });
+            try {
+                const res = await fetch('/api/gemini-chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: userPrompt,
+                        history: aiChatHistory,
+                        customKey: globalRates.gemini_key,
+                        contextRates: `BCV USD: ${globalRates.bcv_usd} Bs, BCV EUR: ${globalRates.bcv_eur} Bs, Binance: ${globalRates.binance} Bs, Colombia: ${globalRates.cop} COP`
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) return `⚠️ ${data.error || 'Error conectando con Gemini IA'}`;
+                const reply = data.reply || 'Sin respuesta.';
+                aiChatHistory.push({ role: 'model', parts: [{ text: reply }] });
+                return reply;
+            } catch (err) {
+                return `⚠️ Error de red: ${err.message}`;
+            }
+        }
+
         async function sendAIChatMessage() {
             const input = document.getElementById('ai-chat-input');
-            const text = input.value.trim();
-            if (!text) return;
             const box = document.getElementById('ai-chat-messages');
-            box.innerHTML += `<div class="bg-[#1877f2] text-white p-2.5 rounded-xl ml-6">${text}</div>`;
+            const msg = input.value.trim();
+            if (!msg) return;
+
+            box.innerHTML += `<div class="bg-[#1877f2] text-white p-2.5 rounded-xl ml-6">${msg}</div>`;
             input.value = '';
-
-            aiChatHistory.push({ role: 'user', parts: [{ text }] });
-            if (aiChatHistory.length > 10) aiChatHistory = aiChatHistory.slice(-10);
-
-            const loadingId = 'ai-loading-' + Date.now();
-            box.innerHTML += `<div id="${loadingId}" class="bg-[#3a3b3c] text-[#b0b3b8] p-2.5 rounded-xl mr-6 italic">Analizando consulta 3D...</div>`;
+            const loadingId = 'ai-load-' + Date.now();
+            box.innerHTML += `<div id="${loadingId}" class="bg-[#3a3b3c] text-[#b0b3b8] p-2.5 rounded-xl mr-6">Analizando consulta 3D...</div>`;
             box.scrollTop = box.scrollHeight;
 
-            const res = await callGeminiBackend(text, true);
-            const loadingEl = document.getElementById(loadingId);
-
-            if (res.ok) {
-                aiChatHistory.push({ role: 'model', parts: [{ text: res.reply }] });
-                if (loadingEl) {
-                    loadingEl.className = 'bg-[#3a3b3c] text-white p-2.5 rounded-xl mr-6 whitespace-pre-line';
-                    loadingEl.textContent = res.reply;
-                }
-            } else {
-                if (loadingEl) {
-                    loadingEl.className = 'bg-rose-950/70 border border-rose-500/40 text-rose-200 p-2.5 rounded-xl mr-6';
-                    loadingEl.textContent = `⚠️ Error en IA: ${res.error}`;
-                }
+            const reply = await callMasterGeminiAI(msg);
+            const loadEl = document.getElementById(loadingId);
+            if (loadEl) {
+                loadEl.className = 'bg-[#3a3b3c] text-white p-2.5 rounded-xl mr-6 whitespace-pre-line';
+                loadEl.textContent = reply;
             }
             box.scrollTop = box.scrollHeight;
         }
 
+        async function askDoctor3D(preset) {
+            const prompts = {
+                warping: 'Tengo warping (esquinas levantadas) en mi impresión 3D. Dame causas y solución exacta de temperaturas, cama y adhesión.',
+                stringing: 'Tengo mucho stringing (hilos finos entre piezas) en mi impresora 3D. ¿Cómo ajusto retracción, distancia y temperatura?',
+                adhesion: 'La primera capa no se adhiere bien a la cama caliente. Dame pasos exactos de nivelación, Z-offset y limpieza.'
+            };
+            const box = document.getElementById('doctor-diagnosis-box');
+            box.textContent = '🩺 Doctor 3D IA analizando parámetros de tu impresora...';
+            const reply = await callMasterGeminiAI(prompts[preset] || preset);
+            box.textContent = reply;
+        }
+
+        async function askDoctor3DCustom() {
+            const input = document.getElementById('doctor-custom-input');
+            const q = input.value.trim();
+            if (!q) return;
+            const box = document.getElementById('doctor-diagnosis-box');
+            box.textContent = '🩺 Doctor 3D IA diagnosticando tu caso...';
+            input.value = '';
+            const reply = await callMasterGeminiAI(q);
+            box.textContent = reply;
+        }
+
+        // =========================================================
+        // 11. PANEL PRIVADO ADMIN ("MI TALLER"): GRANJA, NOTAS, EDICIÓN Y PEDIDOS
+        // =========================================================
         function renderWorkshopPrinters() {
             const grid = document.getElementById('workshop-printers-grid');
-            const rightList = document.getElementById('right-sidebar-printers');
-            if (document.getElementById('workshop-printers-count')) {
-                document.getElementById('workshop-printers-count').textContent = myPrinters.length;
-            }
+            const sidebar = document.getElementById('right-sidebar-printers');
+            const countLbl = document.getElementById('workshop-printers-count');
+            if (countLbl) countLbl.textContent = myPrinters.length;
 
             if (grid) {
-                grid.innerHTML = myPrinters.map(p => `
-                    <div class="bg-[#18191a] p-3.5 rounded-xl border border-[#393a3b] space-y-2">
+                grid.innerHTML = myPrinters.map((p, idx) => `
+                    <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-2">
                         <div class="flex items-center justify-between gap-1">
                             <span class="text-xs font-bold text-white">${p.name}</span>
-                            <button onclick="togglePrinterStatus(${p.id})" class="text-[10px] px-2 py-0.5 rounded ${p.status === 'Disponible' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'} font-bold cursor-pointer">
-                                ${p.status}
-                            </button>
+                            <button onclick="removePrinterMachine(${idx})" class="text-[10px] text-rose-400 hover:underline">Quitar</button>
                         </div>
-                        <p class="text-[11px] text-[#b0b3b8]">Trabajo: <strong class="text-white">${p.job}</strong></p>
-                        <div class="flex items-center justify-between pt-1.5 border-t border-[#393a3b]/70 text-[10px]">
-                            <button onclick="editPrinterJob(${p.id})" class="text-[#2d88ff] hover:underline font-semibold">Cambiar trabajo</button>
-                            ${myPrinters.length > 1 ? `<button onclick="removePrinterMachine(${p.id})" class="text-rose-400 hover:underline">Quitar</button>` : ''}
+                        <p class="text-[11px] text-cyan-400">${p.status} • ${p.job}</p>
+                        <div class="flex gap-1.5">
+                            <button onclick="togglePrinterStatus(${idx})" class="flex-1 py-1 rounded bg-[#3a3b3c] hover:bg-[#4e4f50] text-[10px] font-bold text-white">Cambiar Estado</button>
+                            <button onclick="editPrinterJob(${idx})" class="flex-1 py-1 rounded bg-[#1877f2]/20 text-[#2d88ff] text-[10px] font-bold">Editar Trabajo</button>
                         </div>
                     </div>
                 `).join('');
             }
 
-            if (rightList) {
-                rightList.innerHTML = myPrinters.map(p => `
+            if (sidebar) {
+                sidebar.innerHTML = myPrinters.map(p => `
                     <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-2 text-[#e4e6eb] truncate"><span class="w-2 h-2 rounded-full ${p.status === 'Disponible' ? 'bg-emerald-400' : 'bg-amber-400'} flex-shrink-0"></span> ${p.name}</span>
-                        <span class="text-[11px] ${p.status === 'Disponible' ? 'text-emerald-400' : 'text-amber-400'} font-semibold whitespace-nowrap ml-2">${p.status}</span>
+                        <span class="flex items-center gap-2 text-[#e4e6eb] truncate"><span class="w-2 h-2 rounded-full ${p.status.includes('Disp') ? 'bg-emerald-400' : 'bg-amber-400'}"></span> ${p.name}</span>
+                        <span class="text-[11px] ${p.status.includes('Disp') ? 'text-emerald-400' : 'text-amber-400'} font-semibold">${p.status}</span>
                     </div>
                 `).join('');
             }
         }
 
-        async function syncWorkshopConfigToSupabase() {
+        async function saveWorkshopStateToSupabase() {
             if (!sb) return;
-            await sb.from('configuracion_global').upsert({
-                id: 1,
-                tasa_bcv_usd: globalRates.bcv_usd,
-                tasa_bcv_eur: globalRates.bcv_eur,
-                tasa_binance_ve: globalRates.binance,
-                tasa_co_cop: globalRates.cop,
-                gemini_api_key: globalRates.gemini_key,
+            await sb.from('configuracion_global').update({
                 maquinas_json: myPrinters,
                 notas_socios: partnerNotes
-            });
+            }).eq('id', 1);
         }
 
         async function addNewPrinterMachine() {
-            const nameInput = document.getElementById('new-printer-name');
-            const jobInput = document.getElementById('new-printer-job');
-            const name = nameInput.value.trim();
-            if (!name) return showToast('Escribe el nombre de la nueva máquina');
-            const job = jobInput.value.trim() || 'Lista para imprimir';
-
-            myPrinters.push({
-                id: Date.now(),
-                name: name,
-                status: 'Disponible',
-                job: job
-            });
-            nameInput.value = '';
-            jobInput.value = '';
+            const name = document.getElementById('new-printer-name').value.trim();
+            const job = document.getElementById('new-printer-job').value.trim() || 'Lista para imprimir';
+            if (!name) return showToast('Escribe el nombre de la nueva impresora');
+            myPrinters.push({ id: Date.now(), name, status: 'Disponible', job });
+            document.getElementById('new-printer-name').value = '';
+            document.getElementById('new-printer-job').value = '';
             renderWorkshopPrinters();
-            await syncWorkshopConfigToSupabase();
-            showToast(`✅ Máquina "${name}" añadida al taller`);
+            await saveWorkshopStateToSupabase();
+            showToast('🖨️ Nueva máquina añadida a tu granja');
         }
 
-        async function togglePrinterStatus(id) {
-            const printer = myPrinters.find(p => p.id === id);
-            if (!printer) return;
-            printer.status = printer.status === 'Disponible' ? 'Imprimiendo' : 'Disponible';
+        async function togglePrinterStatus(idx) {
+            const p = myPrinters[idx];
+            if (!p) return;
+            p.status = p.status === 'Disponible' ? 'Imprimiendo' : 'Disponible';
             renderWorkshopPrinters();
-            await syncWorkshopConfigToSupabase();
+            await saveWorkshopStateToSupabase();
         }
 
-        async function editPrinterJob(id) {
-            const printer = myPrinters.find(p => p.id === id);
-            if (!printer) return;
-            const inputEl = document.getElementById('new-printer-job');
-            const nuevoTrabajo = inputEl && inputEl.value.trim() ? inputEl.value.trim() : 'Producción Activa DTI';
-            printer.job = nuevoTrabajo;
-            printer.status = 'Imprimiendo';
-            if (inputEl) inputEl.value = '';
+        async function editPrinterJob(idx) {
+            const p = myPrinters[idx];
+            if (!p) return;
+            const input = document.getElementById('new-printer-job');
+            const newJob = input.value.trim();
+            if (!newJob) return showToast('Escribe el trabajo nuevo en el campo "Trabajo inicial" de abajo y vuelve a pulsar Editar Trabajo');
+            p.job = newJob;
+            input.value = '';
             renderWorkshopPrinters();
-            await syncWorkshopConfigToSupabase();
-            showToast('Trabajo actualizado en la máquina');
+            await saveWorkshopStateToSupabase();
+            showToast('✅ Trabajo de máquina actualizado');
         }
 
-        async function removePrinterMachine(id) {
-            myPrinters = myPrinters.filter(p => p.id !== id);
+        async function removePrinterMachine(idx) {
+            myPrinters.splice(idx, 1);
             renderWorkshopPrinters();
-            await syncWorkshopConfigToSupabase();
-            showToast('Máquina eliminada del inventario');
+            await saveWorkshopStateToSupabase();
         }
 
         function renderPartnerNotes() {
-            const container = document.getElementById('partner-notes-list');
-            if (!container) return;
+            const box = document.getElementById('partner-notes-list');
+            if (!box) return;
             if (!partnerNotes || partnerNotes.length === 0) {
-                container.innerHTML = `<p class="text-[11px] text-[#b0b3b8]">No hay notas internas todavía. Escribe un aviso o pendiente para tus socios arriba.</p>`;
+                box.innerHTML = `<p class="text-[11px] text-[#b0b3b8]">No hay notas internas todavía.</p>`;
                 return;
             }
-            container.innerHTML = partnerNotes.map(n => `
-                <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] flex items-start justify-between gap-2">
+            box.innerHTML = partnerNotes.map((n, idx) => `
+                <div class="bg-[#18191a] p-2.5 rounded-xl border border-[#393a3b] flex items-start justify-between gap-2">
                     <div>
-                        <p class="text-xs text-white leading-snug">${n.text}</p>
-                        <p class="text-[10px] text-cyan-400 mt-1">Por: <strong>${n.author}</strong> • ${n.date}</p>
+                        <p class="text-xs text-white">${n.text}</p>
+                        <p class="text-[10px] text-[#b0b3b8] mt-0.5">Por: ${n.author} • ${n.date}</p>
                     </div>
-                    <button onclick="deletePartnerAdminNote(${n.id})" class="text-rose-400 hover:text-rose-300 text-[10px] font-bold">Borrar</button>
+                    <button onclick="deletePartnerNote(${idx})" class="text-[10px] text-rose-400 hover:underline">Borrar</button>
                 </div>
             `).join('');
         }
@@ -2253,240 +2425,59 @@
         async function addPartnerAdminNote() {
             const input = document.getElementById('partner-note-input');
             const text = input.value.trim();
-            if (!text) return showToast('Escribe una nota antes de guardar');
-
+            if (!text) return;
             partnerNotes.unshift({
-                id: Date.now(),
-                author: currentUser.nombre || 'Socio Admin',
-                text: text,
-                date: new Date().toLocaleString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+                text,
+                author: currentUser.nombre,
+                date: new Date().toLocaleDateString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
             });
             input.value = '';
             renderPartnerNotes();
-            await syncWorkshopConfigToSupabase();
-            showToast('📝 Nota guardada para todos los socios Admin');
+            await saveWorkshopStateToSupabase();
+            showToast('📌 Nota guardada para socios Admin');
         }
 
-        async function deletePartnerAdminNote(id) {
-            partnerNotes = partnerNotes.filter(n => n.id !== id);
+        async function deletePartnerNote(idx) {
+            partnerNotes.splice(idx, 1);
             renderPartnerNotes();
-            await syncWorkshopConfigToSupabase();
-            showToast('Nota eliminada');
-        }
-
-        function calcProfit() {
-            const g = parseFloat(document.getElementById('calc-grams')?.value || 0);
-            const h = parseFloat(document.getElementById('calc-hours')?.value || 0);
-            const price = parseFloat(document.getElementById('calc-price')?.value || 0);
-            const cost = (g * 0.022) + (h * 0.11);
-            if (document.getElementById('calc-cost')) {
-                document.getElementById('calc-cost').textContent = `$${cost.toFixed(2)}`;
-                document.getElementById('calc-net').textContent = `$${(price - cost).toFixed(2)}`;
-            }
-        }
-
-        async function toggleUserMakerStatus() {
-            currentUser.es_maker = document.getElementById('toggle-maker-status').checked;
-            if (sb && currentUser.id) {
-                await sb.from('perfiles').update({ es_maker: currentUser.es_maker }).eq('id', currentUser.id);
-            }
-            await loadRealMakersFromSupabase();
-            showToast(currentUser.es_maker ? '¡Ahora apareces como Maker en tu ciudad!' : 'Modo Maker desactivado');
+            await saveWorkshopStateToSupabase();
         }
 
         async function saveGlobalRatesAdmin() {
-            const bcvUsd = parseFloat(document.getElementById('admin-rate-bcv-usd').value) || 936.35;
-            const bcvEur = parseFloat(document.getElementById('admin-rate-bcv-eur').value) || 1013.25;
-            const binance = parseFloat(document.getElementById('admin-rate-binance').value) || 985.00;
-            const cop = parseFloat(document.getElementById('admin-rate-cop').value) || 4250;
-
-            globalRates.bcv_usd = bcvUsd;
-            globalRates.bcv_eur = bcvEur;
-            globalRates.binance = binance;
-            globalRates.cop = cop;
-            updateRatesUI();
-            await syncWorkshopConfigToSupabase();
-            showToast('✅ Tasas oficiales actualizadas en vivo para toda la plataforma');
-        }
-
-        async function loadAdminOrders() {
-            const container = document.getElementById('admin-orders-list');
-            if (!sb || !container) return;
-            const { data } = await sb.from('pedidos').select('*').order('creado_en', { ascending: false });
-            if (!data || data.length === 0) {
-                container.innerHTML = `<p class="text-[#b0b3b8]">Aún no hay pedidos registrados.</p>`;
-                return;
-            }
-            container.innerHTML = data.map(o => {
-                const items = Array.isArray(o.detalle_items) ? o.detalle_items : [];
-                const summaryText = items.length > 0 ? items.map(i => i.title).join(', ') : 'Pedido estándar';
-                const isPending = o.estado === 'verificando_pago';
-
-                return `
-                    <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-2">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <p class="font-bold text-white">$${Number(o.monto_usd).toFixed(2)} USD • Ref: <span class="text-cyan-400">${o.referencia_pago}</span></p>
-                                <p class="text-[10px] text-[#b0b3b8]">Cliente: <strong class="text-white">${o.comprador_email || 'Usuario DTI'}</strong> • ${o.ciudad_entrega}</p>
-                                <p class="text-[11px] text-cyan-300 mt-0.5">${summaryText}</p>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                ${isPending
-                                    ? `<button onclick="adminApproveOrder('${o.id}', '${o.comprador_id}', ${o.coins_acreditados || 0})" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">Aprobar Pago</button>`
-                                    : `<span class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">✓ ${o.estado}</span>`
-                                }
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        async function adminApproveOrder(orderId, buyerId, coinsToCredit) {
-            if (!sb) return;
-            await sb.from('pedidos').update({ estado: 'aprobado' }).eq('id', orderId);
-
-            if (coinsToCredit > 0 && buyerId) {
-                const { data: buyerProfile } = await sb.from('perfiles').select('dti_coins').eq('id', buyerId).single();
-                if (buyerProfile) {
-                    const updatedCoins = (Number(buyerProfile.dti_coins) || 0) + Number(coinsToCredit);
-                    await sb.from('perfiles').update({ dti_coins: updatedCoins }).eq('id', buyerId);
-                    if (buyerId === currentUser.id) {
-                        currentUser.dti_coins = updatedCoins;
-                        updateUserUI();
-                    }
-                }
-            }
-
-            await loadAdminOrders();
-            await loadUserOrdersAndDownloads();
-            showToast(coinsToCredit > 0
-                ? `✅ Pago aprobado y +${coinsToCredit} DTI-Coins acreditados al cliente`
-                : '✅ Pago aprobado y descarga STL habilitada para el cliente');
-        }
-
-        // =========================================================
-        // 10. GESTOR ADMIN DE AUTO/MOTO, STL DE USUARIOS, MAKERS Y MURO
-        // =========================================================
-        async function loadAdminManagementData() {
-            await loadProductsFromSupabase();
-            await loadRealMakersFromSupabase();
-            await loadRealSocialPosts();
-            renderAdminManageLists();
-            renderAdminPostsManageList();
-        }
-
-        function renderAdminPostsManageList() {
-            const listEl = document.getElementById('admin-posts-manage-list');
-            if (!listEl) return;
-            if (!socialPosts || socialPosts.length === 0) {
-                listEl.innerHTML = `<p class="text-[11px] text-[#b0b3b8]">No hay publicaciones en el muro para editar.</p>`;
-                return;
-            }
-            listEl.innerHTML = socialPosts.map(p => `
-                <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-2 text-xs">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-bold text-white">${p.author} <span class="text-[10px] text-[#b0b3b8]">(${p.city})</span></span>
-                        <div class="flex items-center gap-2">
-                            <button onclick="adminSaveEditedPost('${p.id}')" class="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold">Guardar Cambios</button>
-                            <button onclick="adminDeletePost('${p.id}')" class="px-2.5 py-1 rounded bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-[10px] font-bold">Borrar</button>
-                        </div>
-                    </div>
-                    <textarea id="edit-post-text-${p.id}" rows="2" class="w-full fb-input rounded-lg p-2 text-xs text-white focus:outline-none">${p.text}</textarea>
-                    <input type="text" id="edit-post-img-${p.id}" value="${p.imageUrl || ''}" placeholder="URL de imagen opcional (https://...)" class="w-full fb-input rounded-lg px-2.5 py-1.5 text-[11px] text-cyan-300 focus:outline-none">
-                </div>
-            `).join('');
-        }
-
-        async function adminSaveEditedPost(postId) {
-            const textEl = document.getElementById(`edit-post-text-${postId}`);
-            const imgEl = document.getElementById(`edit-post-img-${postId}`);
-            if (!textEl) return;
-            const newText = textEl.value.trim();
-            const newImg = imgEl ? imgEl.value.trim() : '';
-            if (!newText) return showToast('El texto de la publicación no puede quedar vacío');
-
-            if (sb && typeof postId === 'string' && postId.includes('-')) {
-                await sb.from('publicaciones').update({
-                    contenido: newText,
-                    imagen_url: newImg || null
-                }).eq('id', postId);
-            }
-
-            const target = socialPosts.find(item => String(item.id) === String(postId));
-            if (target) {
-                target.text = newText;
-                target.imageUrl = newImg || null;
-            }
-            renderSocialFeed();
-            renderAdminPostsManageList();
-            showToast('✅ Publicación editada correctamente');
-        }
-
-        async function adminDeletePost(postId) {
-            if (sb && typeof postId === 'string' && postId.includes('-')) {
-                await sb.from('publicaciones').delete().eq('id', postId);
-            }
-            socialPosts = socialPosts.filter(item => String(item.id) !== String(postId));
-            renderSocialFeed();
-            renderAdminPostsManageList();
-            showToast('🗑️ Publicación eliminada del muro');
-        }
-
-        function renderAdminManageLists() {
-            const amList = document.getElementById('admin-automoto-manage-list');
-            if (amList) {
-                amList.innerHTML = autoMotoCatalog.map(item => `
-                    <div class="bg-[#18191a] px-3 py-2 rounded-lg border border-[#393a3b] flex items-center justify-between gap-2 text-xs">
-                        <div class="truncate">
-                            <p class="font-bold text-white truncate">${item.title}</p>
-                            <p class="text-[10px] text-[#b0b3b8]">${item.mat} • Detal: $${item.detal} | Mayor: $${item.mayor}</p>
-                        </div>
-                        <button onclick="adminDeleteProduct('${item.id}', 'automoto')" class="px-2.5 py-1 rounded bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-[10px] font-bold transition">Eliminar</button>
-                    </div>
-                `).join('');
-            }
-
-            const stlList = document.getElementById('admin-stl-manage-list');
-            if (stlList) {
-                stlList.innerHTML = stlProducts.map(p => `
-                    <div class="bg-[#18191a] px-3 py-2 rounded-lg border border-[#393a3b] flex items-center justify-between gap-2 text-xs">
-                        <div class="truncate">
-                            <p class="font-bold text-white truncate">${p.title}</p>
-                            <p class="text-[10px] text-[#b0b3b8]">${p.cat} • $${p.usd} • Autor: <strong class="text-cyan-400">${p.author || 'Usuario'}</strong></p>
-                        </div>
-                        <button onclick="adminDeleteProduct('${p.id}', 'stl')" class="px-2.5 py-1 rounded bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-[10px] font-bold transition">Eliminar</button>
-                    </div>
-                `).join('');
-            }
-
-            const mkList = document.getElementById('admin-makers-manage-list');
-            if (mkList) {
-                if (localMakers.length === 0) {
-                    mkList.innerHTML = `<p class="text-[11px] text-[#b0b3b8]">No hay Makers activos actualmente.</p>`;
-                } else {
-                    mkList.innerHTML = localMakers.map(m => `
-                        <div class="bg-[#18191a] px-3 py-2 rounded-lg border border-[#393a3b] flex items-center justify-between gap-2 text-xs">
-                            <div class="truncate">
-                                <p class="font-bold text-white truncate">${m.country} ${m.name}</p>
-                                <p class="text-[10px] text-[#b0b3b8]">${m.city}</p>
-                            </div>
-                            <button onclick="adminRevokeMaker('${m.id}')" class="px-2.5 py-1 rounded bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-[10px] font-bold transition">Desactivar Maker</button>
-                        </div>
-                    `).join('');
-                }
-            }
-        }
-
-        async function adminAddAutoMotoItem() {
-            const title = document.getElementById('admin-am-title').value.trim();
-            const mat = document.getElementById('admin-am-mat').value.trim() || 'PETG Negro UV';
-            const detal = parseFloat(document.getElementById('admin-am-detal').value);
-            const mayor = parseFloat(document.getElementById('admin-am-mayor').value);
-            if (!title || isNaN(detal) || isNaN(mayor)) return showToast('Completa nombre, precio detal y precio mayor');
+            globalRates.bcv_usd = parseFloat(document.getElementById('admin-rate-bcv-usd').value) || 936.35;
+            globalRates.bcv_eur = parseFloat(document.getElementById('admin-rate-bcv-eur').value) || 1013.25;
+            globalRates.binance = parseFloat(document.getElementById('admin-rate-binance').value) || 985.00;
+            globalRates.cop = parseFloat(document.getElementById('admin-rate-cop').value) || 4250;
 
             if (sb) {
-                await sb.from('productos').insert({
+                const { error } = await sb.from('configuracion_global').upsert({
+                    id: 1,
+                    tasa_bcv_usd: globalRates.bcv_usd,
+                    tasa_bcv_eur: globalRates.bcv_eur,
+                    tasa_binance_ve: globalRates.binance,
+                    tasa_co_cop: globalRates.cop,
+                    actualizado_en: new Date().toISOString()
+                });
+                if (error) return showToast('⚠️ Error guardando tasas: ' + error.message);
+            }
+            updateRatesUI();
+            refreshAllPrices();
+            showToast('✅ Tasas oficiales publicadas en vivo para todos los usuarios');
+        }
+
+        // GESTIÓN ADMIN DE PRODUCTOS (CREAR, EDITAR E IMÁGENES EN TODAS LAS ÁREAS)
+        async function adminAddAutoMotoItem() {
+            const title = document.getElementById('admin-am-title').value.trim();
+            const mat = document.getElementById('admin-am-mat').value.trim() || 'PETG Reforzado';
+            const detal = parseFloat(document.getElementById('admin-am-detal').value);
+            const mayor = parseFloat(document.getElementById('admin-am-mayor').value) || Number((detal * 0.65).toFixed(2));
+            const imgInput = document.getElementById('admin-am-image');
+
+            if (!title || isNaN(detal)) return showToast('Completa el nombre y precio Detal en USD');
+            const imageUrl = imgInput?.files?.[0] ? await uploadImageToStorage(imgInput.files[0], 'automoto') : '';
+
+            if (sb) {
+                const { error } = await sb.from('productos').insert({
                     titulo: title,
                     categoria: 'Auto & Moto',
                     tipo: 'automoto',
@@ -2494,59 +2485,120 @@
                     precio_usd: detal,
                     precio_mayor_usd: mayor,
                     creador_id: currentUser.id,
-                    autor_nombre: currentUser.nombre
+                    autor_nombre: currentUser.nombre,
+                    imagen_url: imageUrl || null
                 });
+                if (error) return showToast('⚠️ Error guardando pieza: ' + error.message);
                 await loadProductsFromSupabase();
             } else {
-                autoMotoCatalog.unshift({ id: Date.now(), title, mat, detal, mayor });
+                autoMotoCatalog.unshift({ id: 'am-' + Date.now(), title, mat, detal, mayor, author: currentUser.nombre, imageUrl });
                 renderAutoMotoGrid();
-                renderAdminManageLists();
             }
+
             document.getElementById('admin-am-title').value = '';
             document.getElementById('admin-am-mat').value = '';
             document.getElementById('admin-am-detal').value = '';
             document.getElementById('admin-am-mayor').value = '';
-            showToast('✅ Pieza Auto/Moto agregada al catálogo');
+            if (imgInput) imgInput.value = '';
+            renderAdminManageLists();
+            showToast('✅ Pieza Auto/Moto publicada con imagen');
         }
 
         async function adminAddSTLProduct() {
             const title = document.getElementById('admin-stl-title').value.trim();
             const cat = document.getElementById('admin-stl-cat').value;
-            const usd = parseFloat(document.getElementById('admin-stl-price').value);
+            const price = parseFloat(document.getElementById('admin-stl-price').value);
             const fileInput = document.getElementById('admin-stl-file');
-            if (!title || isNaN(usd)) return showToast('Completa el título y precio USD del STL');
+            const imgInput = document.getElementById('admin-stl-image');
 
-            let uploadedUrl = null;
-            if (sb && fileInput && fileInput.files && fileInput.files[0]) {
+            if (!title || isNaN(price)) return showToast('Completa el título y precio del archivo STL');
+
+            let fileUrl = '';
+            if (fileInput?.files?.[0] && sb) {
                 const file = fileInput.files[0];
-                const filePath = `admin_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
-                const { data: upData } = await sb.storage.from('archivos-stl').upload(filePath, file);
-                if (upData) {
-                    const { data: pubUrl } = sb.storage.from('archivos-stl').getPublicUrl(filePath);
-                    uploadedUrl = pubUrl?.publicUrl || null;
+                const path = `admin_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+                const { data: up } = await sb.storage.from('archivos-stl').upload(path, file);
+                if (up) {
+                    const { data: pub } = sb.storage.from('archivos-stl').getPublicUrl(path);
+                    fileUrl = pub?.publicUrl || '';
                 }
             }
+            const imageUrl = imgInput?.files?.[0] ? await uploadImageToStorage(imgInput.files[0], 'stl_admin') : '';
 
             if (sb) {
-                await sb.from('productos').insert({
+                const { error } = await sb.from('productos').insert({
                     titulo: title,
                     categoria: cat,
-                    precio_usd: usd,
                     tipo: 'stl',
+                    precio_usd: price,
                     creador_id: currentUser.id,
-                    autor_nombre: 'Admin DTI Taller',
-                    archivo_url: uploadedUrl
+                    autor_nombre: currentUser.nombre,
+                    archivo_url: fileUrl || null,
+                    imagen_url: imageUrl || null
                 });
+                if (error) return showToast('⚠️ Error subiendo STL: ' + error.message);
                 await loadProductsFromSupabase();
             } else {
-                stlProducts.unshift({ id: Date.now(), title, cat, usd, author: 'Admin DTI Taller' });
+                stlProducts.unshift({ id: 'stl-' + Date.now(), title, cat, usd: price, author: currentUser.nombre, url: fileUrl, imageUrl });
                 renderCatalogGrid();
-                renderAdminManageLists();
             }
+
             document.getElementById('admin-stl-title').value = '';
             document.getElementById('admin-stl-price').value = '';
             if (fileInput) fileInput.value = '';
-            showToast('✅ Archivo STL oficial publicado en la Tienda');
+            if (imgInput) imgInput.value = '';
+            renderAdminManageLists();
+            showToast('✅ Archivo STL oficial publicado con imagen');
+        }
+
+        async function adminSaveEditedProduct(id, tipo) {
+            const title = document.getElementById(`edit-prod-title-${id}`)?.value.trim();
+            const meta = document.getElementById(`edit-prod-meta-${id}`)?.value.trim();
+            const price = parseFloat(document.getElementById(`edit-prod-price-${id}`)?.value);
+            const mayor = parseFloat(document.getElementById(`edit-prod-mayor-${id}`)?.value);
+            const imgInput = document.getElementById(`edit-prod-img-${id}`);
+
+            if (!title || isNaN(price)) return showToast('Título y precio válidos son obligatorios');
+
+            let newImgUrl = undefined;
+            if (imgInput?.files?.[0]) {
+                newImgUrl = await uploadImageToStorage(imgInput.files[0], 'edit_prod');
+            }
+
+            if (sb && !String(id).startsWith('def-')) {
+                const updateObj = { titulo: title, precio_usd: price };
+                if (tipo === 'automoto') {
+                    updateObj.material = meta;
+                    if (!isNaN(mayor)) updateObj.precio_mayor_usd = mayor;
+                } else {
+                    updateObj.categoria = meta;
+                }
+                if (newImgUrl !== undefined) updateObj.imagen_url = newImgUrl;
+
+                const { error } = await sb.from('productos').update(updateObj).eq('id', id);
+                if (error) return showToast('⚠️ Error actualizando: ' + error.message);
+                await loadProductsFromSupabase();
+            } else {
+                const list = tipo === 'automoto' ? autoMotoCatalog : stlProducts;
+                const item = list.find(i => String(i.id) === String(id));
+                if (item) {
+                    item.title = title;
+                    if (tipo === 'automoto') {
+                        item.mat = meta;
+                        item.detal = price;
+                        if (!isNaN(mayor)) item.mayor = mayor;
+                    } else {
+                        item.cat = meta;
+                        item.usd = price;
+                    }
+                    if (newImgUrl !== undefined) item.imageUrl = newImgUrl;
+                }
+                renderAutoMotoGrid();
+                renderCatalogGrid();
+            }
+
+            renderAdminManageLists();
+            showToast('✅ Producto e imagen actualizados correctamente');
         }
 
         async function adminDeleteProduct(id, tipo) {
@@ -2564,24 +2616,193 @@
             showToast('🗑️ Elemento eliminado de la plataforma');
         }
 
-        async function adminRevokeMaker(userId) {
+        function renderAdminManageLists() {
+            const amList = document.getElementById('admin-automoto-manage-list');
+            if (amList) {
+                amList.innerHTML = autoMotoCatalog.map(item => `
+                    <div class="bg-[#18191a] p-2.5 rounded-xl border border-[#393a3b] space-y-2 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-orange-300 truncate">${item.title}</span>
+                            <button onclick="adminDeleteProduct('${item.id}', 'automoto')" class="text-[11px] text-rose-400 hover:underline">Eliminar</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-1.5">
+                            <input type="text" id="edit-prod-title-${item.id}" value="${item.title}" class="fb-input rounded px-2 py-1 text-[11px] text-white" placeholder="Título">
+                            <input type="text" id="edit-prod-meta-${item.id}" value="${item.mat}" class="fb-input rounded px-2 py-1 text-[11px] text-white" placeholder="Material">
+                            <input type="number" step="0.1" id="edit-prod-price-${item.id}" value="${item.detal}" class="fb-input rounded px-2 py-1 text-[11px] text-white" placeholder="Detal USD">
+                            <input type="number" step="0.1" id="edit-prod-mayor-${item.id}" value="${item.mayor}" class="fb-input rounded px-2 py-1 text-[11px] text-white" placeholder="Mayor USD">
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <input type="file" id="edit-prod-img-${item.id}" accept="image/*" class="text-[10px] text-[#b0b3b8] w-48">
+                            <button onclick="adminSaveEditedProduct('${item.id}', 'automoto')" class="px-3 py-1 rounded bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-bold">Guardar Cambios</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            const stlList = document.getElementById('admin-stl-manage-list');
+            if (stlList) {
+                stlList.innerHTML = stlProducts.map(p => `
+                    <div class="bg-[#18191a] p-2.5 rounded-xl border border-[#393a3b] space-y-2 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-cyan-300 truncate">${p.title}</span>
+                            <button onclick="adminDeleteProduct('${p.id}', 'stl')" class="text-[11px] text-rose-400 hover:underline">Eliminar</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                            <input type="text" id="edit-prod-title-${p.id}" value="${p.title}" class="fb-input rounded px-2 py-1 text-[11px] text-white" placeholder="Título STL">
+                            <input type="text" id="edit-prod-meta-${p.id}" value="${p.cat}" class="fb-input rounded px-2 py-1 text-[11px] text-white" placeholder="Categoría">
+                            <input type="number" step="0.1" id="edit-prod-price-${p.id}" value="${p.usd}" class="fb-input rounded px-2 py-1 text-[11px] text-white" placeholder="Precio USD">
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <input type="file" id="edit-prod-img-${p.id}" accept="image/*" class="text-[10px] text-[#b0b3b8] w-48">
+                            <button onclick="adminSaveEditedProduct('${p.id}', 'stl')" class="px-3 py-1 rounded bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-bold">Guardar Cambios</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            const postsList = document.getElementById('admin-posts-manage-list');
+            if (postsList) {
+                postsList.innerHTML = socialPosts.length === 0
+                    ? `<p class="text-[11px] text-[#b0b3b8]">No hay publicaciones en el muro para editar.</p>`
+                    : socialPosts.map(post => `
+                        <div class="bg-[#18191a] p-2.5 rounded-xl border border-[#393a3b] space-y-1.5 text-xs">
+                            <div class="flex justify-between text-[10px] text-[#b0b3b8]">
+                                <span>${post.author} (${post.city})</span>
+                                <button onclick="adminDeletePost('${post.id}')" class="text-rose-400 hover:underline">Eliminar Post</button>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <input type="text" id="edit-post-txt-${post.id}" value="${post.text.replace(/"/g, '&quot;')}" class="flex-1 fb-input rounded px-2 py-1 text-[11px] text-white">
+                                <button onclick="adminSavePostEdit('${post.id}')" class="px-2.5 py-1 rounded bg-indigo-600 text-white text-[11px] font-bold">Guardar</button>
+                            </div>
+                        </div>
+                    `).join('');
+            }
+
+            const makersList = document.getElementById('admin-makers-manage-list');
+            if (makersList) {
+                makersList.innerHTML = localMakers.map(m => `
+                    <div class="bg-[#18191a] p-2 rounded-lg border border-[#393a3b] flex items-center justify-between text-xs">
+                        <span><strong>${m.name}</strong> • ${m.city}</span>
+                        <button onclick="adminToggleMaker('${m.id}')" class="text-[10px] text-rose-400 hover:underline">Quitar de Makers</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        async function adminSavePostEdit(postId) {
+            const val = document.getElementById(`edit-post-txt-${postId}`)?.value.trim();
+            if (!val) return;
+            if (sb && typeof postId === 'string' && postId.includes('-')) {
+                await sb.from('publicaciones').update({ contenido: val }).eq('id', postId);
+                await loadRealSocialPosts();
+            }
+            renderAdminManageLists();
+            showToast('✅ Publicación actualizada');
+        }
+
+        async function adminDeletePost(postId) {
+            if (sb && typeof postId === 'string' && postId.includes('-')) {
+                await sb.from('publicaciones').delete().eq('id', postId);
+                await loadRealSocialPosts();
+            }
+            renderAdminManageLists();
+            showToast('🗑️ Publicación eliminada');
+        }
+
+        async function adminToggleMaker(userId) {
             if (sb && userId) {
                 await sb.from('perfiles').update({ es_maker: false }).eq('id', userId);
                 await loadRealMakersFromSupabase();
                 renderAdminManageLists();
-                showToast('Maker desactivado del directorio público');
+                showToast('Maker actualizado');
             }
         }
 
-        function showToast(msg) {
-            const box = document.getElementById('toast-box');
-            box.textContent = msg;
-            box.classList.remove('hidden');
-            setTimeout(() => box.classList.add('hidden'), 3200);
+        function loadAdminManagementData() {
+            renderWorkshopPrinters();
+            renderPartnerNotes();
+            renderAdminManageLists();
         }
 
-        // Inicializar aplicación completa al cargar
-        window.onload = async function () {
+        async function loadAdminOrders() {
+            const box = document.getElementById('admin-orders-list');
+            if (!box || !sb) return;
+
+            const { data, error } = await sb.from('pedidos').select('*').order('creado_en', { ascending: false });
+            if (error) {
+                box.innerHTML = `<p class="text-rose-400">Error leyendo pedidos: ${error.message}</p>`;
+                return;
+            }
+            if (!data || data.length === 0) {
+                box.innerHTML = `<p class="text-[#b0b3b8]">Aún no hay pedidos registrados.</p>`;
+                return;
+            }
+
+            box.innerHTML = data.map(o => {
+                const isPending = o.estado === 'verificando_pago';
+                const items = Array.isArray(o.detalle_items) ? o.detalle_items : [];
+                return `
+                    <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-white">$${Number(o.monto_usd).toFixed(2)} • Ref: ${o.referencia_pago}</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isPending ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-400'}">${o.estado}</span>
+                        </div>
+                        <p class="text-[11px] text-[#b0b3b8]">Cliente: ${o.comprador_email || 'Usuario'} • ${o.ciudad_entrega} • PIN: <strong class="text-cyan-400">${o.pin_entrega}</strong></p>
+                        <p class="text-[11px] text-white">${items.map(i => i.title).join(', ') || 'Compra en tienda'}</p>
+                        ${isPending ? `
+                            <button onclick="approveAdminOrder('${o.id}', '${o.comprador_id || ''}', ${Number(o.coins_acreditados) || 0})" class="mt-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">
+                                ✅ Aprobar Pago y Entregar ${o.coins_acreditados > 0 ? `(+${o.coins_acreditados} Coins)` : ''}
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function approveAdminOrder(orderId, buyerId, coinsToCredit) {
+            if (!sb) return;
+            await sb.from('pedidos').update({ estado: 'aprobado' }).eq('id', orderId);
+
+            if (coinsToCredit > 0 && buyerId) {
+                const { data: prof } = await sb.from('perfiles').select('dti_coins').eq('id', buyerId).single();
+                if (prof) {
+                    const updatedCoins = (Number(prof.dti_coins) || 0) + coinsToCredit;
+                    await sb.from('perfiles').update({ dti_coins: updatedCoins }).eq('id', buyerId);
+                    if (buyerId === currentUser.id) {
+                        currentUser.dti_coins = updatedCoins;
+                        updateUserUI();
+                    }
+                }
+            }
+
+            showToast('✅ ¡Pago aprobado! Coins acreditados y descargas STL habilitadas.');
+            loadAdminOrders();
+            loadUserOrdersAndDownloads();
+        }
+
+        function calcProfit() {
+            const grams = parseFloat(document.getElementById('calc-grams').value) || 0;
+            const hours = parseFloat(document.getElementById('calc-hours').value) || 0;
+            const price = parseFloat(document.getElementById('calc-price').value) || 0;
+            const cost = (grams * 0.02) + (hours * 0.15);
+            const net = price - cost;
+            document.getElementById('calc-cost').textContent = `$${cost.toFixed(2)}`;
+            document.getElementById('calc-net').textContent = `$${net.toFixed(2)}`;
+        }
+
+        // =========================================================
+        // 12. UTILIDAD TOAST E INICIALIZACIÓN DE LA APLICACIÓN
+        // =========================================================
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            if (!box) return;
+            box.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3500);
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
             await initSessionGuard();
             await loadGlobalRatesFromSupabase();
             await loadProductsFromSupabase();
@@ -2590,9 +2811,11 @@
             await loadUserOrdersAndDownloads();
             renderWorkshopPrinters();
             renderPartnerNotes();
-            refreshAllPrices();
+            renderAdminManageLists();
+            recalculateSTLQuote();
             calcProfit();
-        };
+            lucide.createIcons();
+        });
     </script>
 </body>
 </html>
