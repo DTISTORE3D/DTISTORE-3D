@@ -62,9 +62,8 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-    <!-- BARRA SUPERIOR FIJA (ESTILO FACEBOOK + SELECTOR BINACIONAL VZLA/COL) -->
+    <!-- BARRA SUPERIOR FIJA -->
     <header class="sticky top-0 z-50 bg-[#242526] border-b border-[#393a3b] h-14 px-3 lg:px-6 flex items-center justify-between shadow-md">
-        <!-- Izquierda: Logo + Buscador -->
         <div class="flex items-center gap-2.5">
             <div onclick="handleLogoSecretClick()" class="flex items-center gap-2 cursor-pointer select-none" title="DTI.Store3d">
                 <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-[#1877f2] to-cyan-400 flex items-center justify-center shadow">
@@ -79,7 +78,6 @@
             </div>
         </div>
 
-        <!-- Centro: Pestañas Principales -->
         <nav class="flex items-center h-full gap-1 sm:gap-2">
             <button onclick="switchView('feed')" id="nav-feed" class="nav-btn nav-tab-active h-full px-2.5 lg:px-3.5 flex items-center gap-1.5 text-xs font-semibold transition whitespace-nowrap">
                 <i data-lucide="home" class="w-4 h-4"></i> <span class="hidden md:inline">Inicio</span>
@@ -95,7 +93,6 @@
             </button>
         </nav>
 
-        <!-- Derecha: Selector País (VZLA / COL), Monedas, Carrito y Perfil -->
         <div class="flex items-center gap-2">
             <div class="flex items-center bg-[#3a3b3c] rounded-full p-0.5 text-[11px] font-bold">
                 <button onclick="setCountry('VE')" id="btn-country-VE" class="px-2.5 py-1 rounded-full bg-[#1877f2] text-white transition">🇻🇪 VZLA</button>
@@ -126,7 +123,7 @@
     <!-- LAYOUT PRINCIPAL DE 3 COLUMNAS -->
     <div class="flex-1 max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 px-3 lg:px-6 py-4">
 
-        <!-- COLUMNA IZQUIERDA: ACCESOS DIRECTOS Y HERRAMIENTAS 3D (3 cols) -->
+        <!-- COLUMNA IZQUIERDA (3 cols) -->
         <aside class="hidden lg:flex lg:col-span-3 flex-col gap-1.5 sticky top-18 self-start">
             <button onclick="switchView('profile')" class="flex items-center gap-3 p-2.5 rounded-xl fb-hover text-left transition">
                 <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-[#1877f2] to-cyan-500 flex items-center justify-center font-bold text-xs text-white" id="sidebar-avatar">DT</div>
@@ -186,7 +183,6 @@
                 <span class="text-sm font-semibold text-white">Doctor 3D IA (Diagnóstico)</span>
             </button>
 
-            <!-- Barra de Misión Viral para Ganar Coins -->
             <div class="mt-3 fb-card rounded-xl p-3.5 space-y-2">
                 <div class="flex items-center justify-between text-xs">
                     <span class="font-bold text-amber-400 flex items-center gap-1"><i data-lucide="flame" class="w-3.5 h-3.5"></i> Misión Social Viral</span>
@@ -204,7 +200,6 @@
 
             <!-- 1. VISTA FEED SOCIAL -->
             <section id="view-feed" class="view-section space-y-4">
-                <!-- Historias / Accesos Rápidos -->
                 <div class="grid grid-cols-4 gap-2">
                     <div onclick="switchView('studio')" class="fb-card rounded-xl p-3 cursor-pointer hover:border-purple-500/60 transition flex flex-col justify-between h-24 bg-gradient-to-b from-purple-900/20 to-[#242526]">
                         <div class="w-8 h-8 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
@@ -233,67 +228,91 @@
                             Publicar
                         </button>
                     </div>
+                    <div id="post-image-preview-wrap" class="hidden relative">
+                        <img id="post-image-preview" class="max-h-48 rounded-xl border border-[#393a3b] object-cover" alt="Vista previa">
+                        <button onclick="clearPostImagePreview()" class="absolute top-2 left-2 px-2 py-1 rounded bg-black/80 text-white text-[10px] font-bold">✕ Quitar foto</button>
+                    </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#393a3b] text-xs text-[#b0b3b8]">
                         <label class="flex items-center gap-1.5 hover:text-emerald-400 transition cursor-pointer">
                             <i data-lucide="image-plus" class="w-4 h-4 text-emerald-400"></i>
                             <span id="post-image-label">Adjuntar Imagen</span>
-                            <input type="file" id="new-post-image" accept="image/*" onchange="updatePostImageLabel(event)" class="hidden">
+                            <input type="file" id="new-post-image" accept="image/*" onchange="previewPostImage(event)" class="hidden">
                         </label>
                         <button onclick="switchView('keychain')" class="flex items-center gap-1.5 hover:text-cyan-400 transition"><i data-lucide="key" class="w-4 h-4 text-cyan-400"></i> Crear Llavero</button>
-                        <button onclick="switchView('quoter')" class="flex items-center gap-1.5 hover:text-emerald-400 transition"><i data-lucide="file-up" class="w-4 h-4 text-emerald-400"></i> Cotizar STL</button>
+                        <button onclick="switchView('quoter')" class="flex items-center gap-1.5 hover:text-blue-400 transition"><i data-lucide="calculator" class="w-4 h-4 text-blue-400"></i> Cotizar STL</button>
                         <button onclick="switchView('doctor')" class="flex items-center gap-1.5 hover:text-rose-400 transition"><i data-lucide="stethoscope" class="w-4 h-4 text-rose-400"></i> Doctor 3D IA</button>
                     </div>
                 </div>
 
-                <!-- Feed de Publicaciones Reales -->
+                <!-- Contenedor del Muro Social Real -->
                 <div id="social-feed-container" class="space-y-4"></div>
             </section>
 
-            <!-- 2. VISTA ESTUDIO IA (TEXTO E IMAGEN A 3D) -->
+            <!-- 2. VISTA ESTUDIO IA (TEXTO E IMAGEN/LOGO A 3D REAL - 0 TOKENS) -->
             <section id="view-studio" class="view-section hidden space-y-4">
                 <div class="fb-card rounded-xl p-4 space-y-4">
                     <div class="flex items-center justify-between">
                         <div>
-                            <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="sparkles" class="w-5 h-5 text-purple-400"></i> Estudio IA 3D</h2>
-                            <p class="text-xs text-[#b0b3b8]">Convierte texto o una foto en una malla 3D lista para imprimir.</p>
+                            <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="sparkles" class="w-5 h-5 text-purple-400"></i> Estudio IA 3D — Texto e Imagen/Logo a 3D</h2>
+                            <p class="text-xs text-[#b0b3b8]">Convierte ideas o imágenes/logos en mallas 3D descargables en .STL listas para laminar.</p>
                         </div>
-                        <span class="px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold">Costo: 15 Coins</span>
                     </div>
 
                     <div class="grid grid-cols-2 gap-2 bg-[#18191a] p-1 rounded-xl border border-[#393a3b]">
-                        <button onclick="setStudioMode('text')" id="studio-tab-text" class="py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white">Texto a 3D</button>
-                        <button onclick="setStudioMode('image')" id="studio-tab-image" class="py-2 rounded-lg text-xs font-bold text-[#b0b3b8]">Imagen / Logo a 3D</button>
+                        <button onclick="setStudioMode('text')" id="studio-tab-text" class="py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white">Texto a 3D (IA CAD)</button>
+                        <button onclick="setStudioMode('image')" id="studio-tab-image" class="py-2 rounded-lg text-xs font-bold text-[#b0b3b8]">Imagen / Logo a 3D (Gratis 0 Tokens)</button>
                     </div>
 
                     <div id="studio-text-box" class="space-y-2">
                         <label class="text-xs text-[#b0b3b8]">Describe el objeto 3D que imaginas:</label>
-                        <textarea id="ai-3d-prompt" rows="2" placeholder="Ej: Soporte de teléfono con forma de casco de moto deportiva, base plana..." class="w-full fb-input rounded-xl p-3 text-xs text-white focus:outline-none"></textarea>
+                        <textarea id="ai-3d-prompt" rows="2" placeholder="Ej: Soporte de teléfono con base circular y respaldo inclinado, o trofeo moderno..." class="w-full fb-input rounded-xl p-3 text-xs text-white focus:outline-none"></textarea>
                     </div>
 
-                    <div id="studio-image-box" class="hidden space-y-2">
-                        <label class="text-xs text-[#b0b3b8]">Sube una foto o imagen frontal (JPG/PNG):</label>
-                        <input type="file" id="ai-3d-image-input" accept="image/*" class="w-full fb-input rounded-xl p-2.5 text-xs text-white">
+                    <div id="studio-image-box" class="hidden space-y-2.5">
+                        <label class="text-xs text-[#b0b3b8]">Sube un Logo, Silueta o Foto (PNG/JPG) para generar relieve 3D real (0 Tokens):</label>
+                        <input type="file" id="ai-3d-image-input" accept="image/*" onchange="handleStudioImagePreview(event)" class="w-full fb-input rounded-xl p-2.5 text-xs text-white">
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <label class="text-[10px] text-[#b0b3b8] block mb-1">Modo de Extrusión 3D:</label>
+                                <select id="studio-image-style" onchange="if(studioUploadedImageDataUrl) build3DMeshFromImageDataUrl(studioUploadedImageDataUrl)" class="w-full fb-input rounded-lg p-2 text-xs text-white">
+                                    <option value="extrude">Extrusión Nítida (Logos / Escudos / Placas)</option>
+                                    <option value="relief">Relieve Esculpido (Fotos / Rostros / Monedas)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-[#b0b3b8] block mb-1">Altura del Relieve (mm):</label>
+                                <input type="number" id="studio-image-depth" value="4.5" min="1" max="15" step="0.5" onchange="if(studioUploadedImageDataUrl) build3DMeshFromImageDataUrl(studioUploadedImageDataUrl)" class="w-full fb-input rounded-lg p-2 text-xs text-white">
+                            </div>
+                        </div>
+
+                        <!-- Aviso de Expectativas y Recomendaciones para Mejores Resultados -->
+                        <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 space-y-1 text-[11px] text-[#e4e6eb]">
+                            <p class="font-bold text-amber-400 flex items-center gap-1.5"><i data-lucide="info" class="w-3.5 h-3.5"></i> Guía para Resultados Perfectos:</p>
+                            <p class="text-[#b0b3b8]">• Este motor gratuito genera <strong class="text-white">relieves y extrusiones 3D de alta definición</strong> ideales para logos, placas, medallas y cuadros.</p>
+                            <p class="text-[#b0b3b8]">• <strong class="text-white">Tip Pro:</strong> Usa imágenes con <strong class="text-cyan-300">fondo blanco o transparente</strong> y alto contraste para bordes ultra limpios.</p>
+                            <p class="text-[#b0b3b8]">• Si necesitas un repuesto mecánico con medidas milimétricas exactas, solicítalo a un <button type="button" onclick="switchView('makers')" class="text-[#2d88ff] underline font-bold">Maker de tu ciudad</button>.</p>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2">
-                        <button onclick="generateReal3DPreview('helm')" class="py-2 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-xs font-semibold text-white">Preset: Casco / Moto</button>
-                        <button onclick="generateReal3DPreview('gear')" class="py-2 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-xs font-semibold text-white">Preset: Engranaje</button>
-                        <button onclick="generateReal3DPreview('trophy')" class="py-2 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-xs font-semibold text-white">Preset: Trofeo / Logo</button>
+                        <button onclick="generateReal3DPreview('helm')" class="py-2 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-xs font-semibold text-white">Preset: Poliedro</button>
+                        <button onclick="generateReal3DPreview('gear')" class="py-2 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-xs font-semibold text-white">Preset: Nudo 3D</button>
+                        <button onclick="generateReal3DPreview('trophy')" class="py-2 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-xs font-semibold text-white">Preset: Trofeo / Base</button>
                     </div>
 
-                    <button onclick="generateReal3DPreview('custom')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-[#1877f2] hover:opacity-95 text-white font-bold text-xs shadow-lg">
-                        Generar Modelo 3D con IA (-15 Coins)
+                    <button onclick="generateReal3DPreview('custom')" id="btn-generate-studio-3d" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-[#1877f2] hover:opacity-95 text-white font-bold text-xs shadow-lg">
+                        Generar Modelo 3D Real (Imagen Gratis / Texto IA)
                     </button>
 
                     <!-- Visor WebGL 3D Interactivo -->
-                    <div class="relative rounded-xl overflow-hidden border border-[#393a3b] bg-[#121314] h-72">
+                    <div class="relative rounded-xl overflow-hidden border border-[#393a3b] bg-[#121314] h-80">
                         <div id="threejs-canvas-container" class="w-full h-full"></div>
-                        <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded bg-black/60 text-[10px] text-cyan-300 font-semibold">Visor 3D Interactivo • Arrastra para rotar</span>
+                        <span id="studio-engine-badge" class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded bg-black/70 text-[10px] text-cyan-300 font-semibold">Visor WebGL 3D • Arrastra para rotar</span>
                         <div class="absolute bottom-2.5 right-2.5 flex gap-2">
-                            <button onclick="downloadGeneratedSTL()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1">
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar STL
+                            <button onclick="downloadGeneratedSTL()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar .STL Real
                             </button>
-                            <button onclick="addToCart('Impresión Física Modelo IA 3D', 14.50, 'PLA+ Alta Definición')" class="px-3 py-1.5 rounded-lg bg-[#1877f2] hover:bg-[#166fe5] text-white text-xs font-bold">
+                            <button onclick="addToCart('Impresión Física Modelo IA 3D', 14.50, 'PLA+ Alta Definición')" class="px-3 py-1.5 rounded-lg bg-[#1877f2] hover:bg-[#166fe5] text-white text-xs font-bold shadow">
                                 Imprimir y Enviar
                             </button>
                         </div>
@@ -333,7 +352,7 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <button onclick="exportRealLithophaneSTL()" class="px-3.5 py-2.5 rounded-xl bg-[#3a3b3c] hover:bg-[#4e4f50] text-white text-xs font-bold flex items-center gap-1.5">
-                                <i data-lucide="download" class="w-3.5 h-3.5 text-pink-400"></i> Descargar .STL
+                                <i data-lucide="download" class="w-3.5 h-3.5 text-pink-400"></i> Descargar .STL Real
                             </button>
                             <button onclick="orderLithophane()" class="px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold">
                                 Agregar al Carrito
@@ -343,41 +362,68 @@
                 </div>
             </section>
 
-            <!-- 4. VISTA CREADOR DE LLAVEROS 3D -->
+            <!-- 4. VISTA ESTUDIO MODERNO DE LLAVEROS 3D (VISOR WEBGL + LOGO + QR + PLACA) -->
             <section id="view-keychain" class="view-section hidden space-y-4">
                 <div class="fb-card rounded-xl p-4 space-y-4">
-                    <div>
-                        <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="key" class="w-5 h-5 text-cyan-400"></i> Creador de Llaveros 3D Personalizados</h2>
-                        <p class="text-xs text-[#b0b3b8]">Ideal para emprendedores, concesionarios, talleres y regalos. Cotiza al detal o al mayor.</p>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="key" class="w-5 h-5 text-cyan-400"></i> Estudio Moderno de Llaveros 3D</h2>
+                            <p class="text-xs text-[#b0b3b8]">Convierte logos, marcas, placas de moto/auto o enlaces QR en llaveros 3D bicolor listos para imprimir.</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold">VISOR 3D EN VIVO</span>
+                    </div>
+
+                    <!-- Selector de Estilo Innovador -->
+                    <div class="grid grid-cols-3 gap-1.5 bg-[#18191a] p-1 rounded-xl border border-[#393a3b] text-xs font-bold">
+                        <button onclick="setKeychainStyle('logo')" id="kc-tab-logo" class="py-2 rounded-lg bg-cyan-600 text-white transition">🖼️ Logo / Imagen 3D</button>
+                        <button onclick="setKeychainStyle('plate')" id="kc-tab-plate" class="py-2 rounded-lg text-[#b0b3b8] hover:text-white transition">🏍️ Placa Moto / Texto</button>
+                        <button onclick="setKeychainStyle('qr')" id="kc-tab-qr" class="py-2 rounded-lg text-[#b0b3b8] hover:text-white transition">📱 Llavero QR 3D</button>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="space-y-2">
-                            <label class="text-xs text-[#b0b3b8]">Texto o Nombre del Llavero:</label>
-                            <input type="text" id="keychain-text" value="DTI 3D" onkeyup="updateKeychainPreview()" maxlength="14" class="w-full fb-input rounded-xl p-2.5 text-xs text-white font-bold">
+                        <div class="space-y-2.5">
+                            <!-- Input según estilo -->
+                            <div id="kc-input-logo-wrap" class="space-y-1.5">
+                                <label class="text-xs text-[#b0b3b8]">Sube Logo o Silueta (PNG/JPG):</label>
+                                <input type="file" id="keychain-logo-input" accept="image/*" onchange="handleKeychainLogoUpload(event)" class="w-full fb-input rounded-xl p-2 text-xs text-white">
+                            </div>
 
-                            <label class="text-xs text-[#b0b3b8] block">Color Base / Relieve:</label>
-                            <select id="keychain-colors" onchange="updateKeychainPreview()" class="w-full fb-input rounded-xl p-2.5 text-xs text-white">
-                                <option value="Negro / Blanco">Negro con Letras Blancas</option>
-                                <option value="Negro / Dorado">Negro con Letras Doradas</option>
-                                <option value="Azul / Blanco">Azul Rey con Blanco</option>
-                                <option value="Rojo / Negro">Rojo Racing con Negro</option>
-                            </select>
+                            <div id="kc-input-text-wrap" class="hidden space-y-1.5">
+                                <label class="text-xs text-[#b0b3b8]" id="kc-text-label">Texto o Placa (Ej: AB123CD / DTI 3D):</label>
+                                <input type="text" id="keychain-text" value="DTI 3D" onkeyup="updateKeychainPreview()" maxlength="18" class="w-full fb-input rounded-xl p-2.5 text-xs text-white font-bold">
+                            </div>
 
-                            <label class="text-xs text-[#b0b3b8] block">Cantidad (Descuento Mayorista):</label>
-                            <select id="keychain-qty" onchange="updateKeychainPreview()" class="w-full fb-input rounded-xl p-2.5 text-xs text-white">
-                                <option value="1">1 Unidad Detal ($3.50 c/u)</option>
-                                <option value="12">Pack 12 Unidades ($2.20 c/u)</option>
-                                <option value="50">Lote Mayorista 50 Uds ($1.45 c/u)</option>
-                            </select>
+                            <div id="kc-input-qr-wrap" class="hidden space-y-1.5">
+                                <label class="text-xs text-[#b0b3b8]">Enlace Instagram, WhatsApp o Web:</label>
+                                <input type="text" id="keychain-qr-url" value="https://wa.me/584125559876" onkeyup="updateKeychainPreview()" placeholder="https://instagram.com/tu_marca" class="w-full fb-input rounded-xl p-2.5 text-xs text-white">
+                            </div>
+
+                            <div>
+                                <label class="text-xs text-[#b0b3b8] block mb-1">Paleta Filamento Bicolor:</label>
+                                <select id="keychain-colors" onchange="updateKeychainPreview()" class="w-full fb-input rounded-xl p-2.5 text-xs text-white">
+                                    <option value="#111827|#ffffff">Negro Mate + Relieve Blanco</option>
+                                    <option value="#111827|#fbbf24">Negro Mate + Dorado Seda</option>
+                                    <option value="#1d4ed8|#ffffff">Azul Rey + Relieve Blanco</option>
+                                    <option value="#dc2626|#111827">Rojo Racing + Relieve Negro</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="text-xs text-[#b0b3b8] block mb-1">Cantidad (Descuento Mayorista):</label>
+                                <select id="keychain-qty" onchange="updateKeychainPreview()" class="w-full fb-input rounded-xl p-2.5 text-xs text-white">
+                                    <option value="1">1 Unidad Detal ($3.50 c/u)</option>
+                                    <option value="12">Pack Emprendedor 12 Uds ($2.20 c/u)</option>
+                                    <option value="50">Lote Mayorista 50 Uds ($1.45 c/u)</option>
+                                </select>
+                            </div>
                         </div>
 
-                        <div class="bg-[#18191a] rounded-xl border border-[#393a3b] p-4 flex flex-col items-center justify-center">
-                            <div id="keychain-visual-badge" class="px-5 py-3 rounded-2xl bg-black border-2 border-white shadow-xl flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-full border-2 border-zinc-400"></span>
-                                <span id="keychain-visual-text" class="font-display font-extrabold text-base tracking-wider text-white">DTI 3D</span>
+                        <!-- Visor 3D Interactivo del Llavero -->
+                        <div class="bg-[#121314] rounded-xl border border-[#393a3b] overflow-hidden flex flex-col justify-between min-h-[210px] relative">
+                            <div id="keychain-3d-viewer" class="w-full h-44"></div>
+                            <div class="px-3 py-2 bg-[#18191a] border-t border-[#393a3b] text-center">
+                                <p class="text-[11px] text-cyan-300 font-semibold" id="keychain-summary-label">Vista 3D en vivo • Incluye argolla metálica</p>
                             </div>
-                            <p class="text-[11px] text-[#b0b3b8] mt-3" id="keychain-summary-label">Negro con Letras Blancas • Incluye argolla metálica</p>
                         </div>
                     </div>
 
@@ -388,7 +434,7 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <button onclick="exportRealKeychainSTL()" class="px-3.5 py-2.5 rounded-xl bg-[#3a3b3c] hover:bg-[#4e4f50] text-white text-xs font-bold flex items-center gap-1.5">
-                                <i data-lucide="download" class="w-3.5 h-3.5 text-cyan-400"></i> Descargar .STL
+                                <i data-lucide="download" class="w-3.5 h-3.5 text-cyan-400"></i> Descargar .STL Real
                             </button>
                             <button onclick="orderCustomKeychain()" class="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">
                                 Pedir Llaveros 3D
@@ -404,7 +450,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="car" class="w-5 h-5 text-orange-400"></i> Accesorios Auto & Moto 3D</h2>
-                            <p class="text-xs text-[#b0b3b8]">Fabricados en PETG / ABS resistente al sol y vibración. Compra por unidad o lotes mayoristas.</p>
+                            <p class="text-xs text-[#b0b3b8]">Fabricados en PETG / ABS resistente al sol y vibración. Haz clic en cualquier pieza para ver detalles y reseñas.</p>
                         </div>
                         <div class="flex bg-[#18191a] p-1 rounded-xl border border-[#393a3b] text-xs font-bold">
                             <button onclick="setAutoMotoTier('detal')" id="tier-detal" class="px-3 py-1.5 rounded-lg bg-orange-600 text-white">Detal (1 Ud)</button>
@@ -437,7 +483,6 @@
                     <div id="makers-list-container" class="space-y-2.5"></div>
                 </div>
 
-                <!-- Confirmación de Entrega con PIN (Escrow) -->
                 <div class="fb-card rounded-xl p-4 space-y-2.5 border border-emerald-500/30">
                     <h3 class="text-xs font-bold text-emerald-400 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4"></i> Confirmar Entrega Local (Pago Protegido Escrow)</h3>
                     <p class="text-[11px] text-[#b0b3b8]">Cuando recibas tu pieza en tu ciudad, ingresa el PIN de 4 dígitos generado en tu pedido para liberar el 82% al Maker y acreditar el 18% de comisión a DTI.Store3d.</p>
@@ -454,7 +499,7 @@
                     <div class="flex items-center justify-between">
                         <div>
                             <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="shopping-bag" class="w-5 h-5 text-cyan-400"></i> Tienda STL & Packs Emprendedor</h2>
-                            <p class="text-xs text-[#b0b3b8]">Descarga archivos STL verificados listos para imprimir y vender en tu taller.</p>
+                            <p class="text-xs text-[#b0b3b8]">Haz clic en cualquier diseño para ver quién lo subió, leer reseñas o descargarlo.</p>
                         </div>
                     </div>
                     <div id="catalog-products-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"></div>
@@ -465,7 +510,7 @@
             <section id="view-publish" class="view-section hidden space-y-4">
                 <div class="fb-card rounded-xl p-4 space-y-3">
                     <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="upload-cloud" class="w-5 h-5 text-amber-400"></i> Publica tu STL y Gana el 85% por Cada Venta</h2>
-                    <p class="text-xs text-[#b0b3b8]">Sube tus propios diseños 3D y cóbralos en Bolívares, Pesos Colombianos o USDT.</p>
+                    <p class="text-xs text-[#b0b3b8]">Sube tus propios diseños 3D con foto y cóbralos en Bolívares, Pesos Colombianos o USDT.</p>
 
                     <div class="space-y-2.5">
                         <input type="text" id="pub-stl-title" placeholder="Nombre del diseño (Ej: Soporte Control PS5 Minimalista)" class="w-full fb-input rounded-xl p-2.5 text-xs text-white">
@@ -550,7 +595,7 @@
                 </div>
             </section>
 
-            <!-- 10. VISTA DOCTOR 3D IA (CONECTADO A GEMINI) -->
+            <!-- 10. VISTA DOCTOR 3D IA -->
             <section id="view-doctor" class="view-section hidden space-y-4">
                 <div class="fb-card rounded-xl p-4 space-y-3">
                     <h2 class="font-display font-bold text-lg text-white flex items-center gap-2"><i data-lucide="stethoscope" class="w-5 h-5 text-rose-400"></i> Doctor 3D IA — Diagnóstico de Impresión</h2>
@@ -800,7 +845,6 @@
                         <input type="checkbox" id="toggle-maker-status" onchange="toggleUserMakerStatus()" class="w-5 h-5 accent-[#1877f2] cursor-pointer">
                     </div>
 
-                    <!-- Historial Real de Pedidos, PIN Escrow y Descargas STL del Usuario -->
                     <div class="space-y-2.5 pt-2 border-t border-[#393a3b]">
                         <div class="flex items-center justify-between">
                             <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
@@ -868,7 +912,7 @@
             </section>
         </main>
 
-        <!-- COLUMNA DERECHA: TASA DEL DÍA, ESTADO GRANJA Y TENDENCIAS (3 cols) -->
+        <!-- COLUMNA DERECHA (3 cols) -->
         <aside class="hidden lg:block lg:col-span-3 space-y-4 sticky top-18 self-start">
             <div class="fb-card rounded-xl p-4 space-y-2.5">
                 <div class="flex items-center justify-between">
@@ -899,16 +943,7 @@
 
             <div class="fb-card rounded-xl p-4 space-y-2.5">
                 <span class="text-xs font-bold text-white block">TALLER CENTRAL DTI (EN LÍNEA)</span>
-                <div class="space-y-2 text-xs" id="right-sidebar-printers">
-                    <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-2 text-[#e4e6eb]"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Impresora #1 (Alta Velocidad)</span>
-                        <span class="text-[11px] text-emerald-400 font-semibold">Disponible</span>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-2 text-[#e4e6eb]"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Impresora #2 (PETG / ABS)</span>
-                        <span class="text-[11px] text-amber-400 font-semibold">Imprimiendo 78%</span>
-                    </div>
-                </div>
+                <div class="space-y-2 text-xs" id="right-sidebar-printers"></div>
             </div>
 
             <div class="fb-card rounded-xl p-4 space-y-2.5">
@@ -918,7 +953,7 @@
                     <p class="text-[11px] text-[#b0b3b8]">Lote 12 uds • Alta rotación en talleres</p>
                 </div>
                 <div onclick="switchView('keychain')" class="p-2 rounded-lg fb-hover cursor-pointer transition">
-                    <p class="text-xs font-bold text-white">🔑 Llaveros Logo Personalizado</p>
+                    <p class="text-xs font-bold text-white">🔑 Llaveros Logo / QR 3D</p>
                     <p class="text-[11px] text-[#b0b3b8]">Ideal para concesionarios y marcas</p>
                 </div>
             </div>
@@ -983,7 +1018,6 @@
                     <p id="modal-prod-desc" class="text-xs text-[#b0b3b8] mt-1.5">Archivo o pieza verificada lista para producción 3D con calidad certificada DTI.Store3d.</p>
                 </div>
 
-                <!-- Información de Quién lo Subió -->
                 <div class="bg-[#18191a] rounded-xl p-3.5 border border-[#393a3b] flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
                         <div id="modal-creator-avatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#1877f2] to-cyan-400 flex items-center justify-center font-bold text-xs text-white flex-shrink-0">
@@ -1011,7 +1045,6 @@
                     <i data-lucide="shopping-cart" class="w-4 h-4"></i> Agregar al Carrito
                 </button>
 
-                <!-- Formulario para Calificación y Reseña -->
                 <div class="pt-3 border-t border-[#393a3b] space-y-2.5">
                     <h4 class="text-xs font-bold text-white flex items-center gap-1.5">
                         <i data-lucide="star" class="w-3.5 h-3.5 text-amber-400"></i> Dejar mi Calificación y Reseña
@@ -1032,7 +1065,6 @@
                     </div>
                 </div>
 
-                <!-- Lista de Reseñas -->
                 <div class="space-y-2 pt-2">
                     <h4 class="text-[11px] font-bold text-[#b0b3b8] uppercase tracking-wider">Opiniones de la Comunidad</h4>
                     <div id="modal-reviews-list" class="space-y-2 max-h-48 overflow-y-auto">
@@ -1043,7 +1075,7 @@
         </div>
     </div>
 
-    <!-- BOTÓN FLOTANTE DE ASESOR / DOCTOR 3D IA (CONECTADO A GEMINI) -->
+    <!-- BOTÓN FLOTANTE DE ASESOR / DOCTOR 3D IA -->
     <div class="fixed bottom-4 right-4 z-40">
         <div id="ai-chat-window" class="hidden mb-2 w-80 sm:w-96 bg-[#242526] border border-[#393a3b] rounded-2xl shadow-2xl overflow-hidden">
             <div class="bg-[#1877f2] px-4 py-2.5 flex items-center justify-between">
@@ -1070,17 +1102,18 @@
         lucide.createIcons();
 
         // =========================================================
-        // 1. CONFIGURACIÓN DE SUPABASE Y ESTADO GLOBAL
+        // 1. INICIALIZACIÓN DE SUPABASE Y ESTADO GLOBAL
         // =========================================================
         const SUPABASE_URL = 'https://njeytnodckgjjmlpnbkc.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_lKvFwMYnxrs5S7Mm96H1Ew_qTNu-oEN';
-        const sb = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+        const ADMIN_EMAIL = 'platayoro1515@gmail.com';
+        const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
         const isPreviewSandbox = window.location.protocol === 'blob:' || window.location.protocol === 'about:';
 
         let currentUser = {
-            id: 'ba2feb74-ea60-4621-a841-3d9843f8c0e5',
+            id: null,
             nombre: 'Admin DTI Taller',
-            email: 'platayoro1515@gmail.com',
+            email: ADMIN_EMAIL,
             pais: 'VE',
             ciudad: 'Maracay, Aragua',
             es_maker: true,
@@ -1096,68 +1129,68 @@
             gemini_key: ''
         };
 
-        let activeCountry = 'VE';
-        let activeVeRateType = 'bcv_usd';
+        let currentCountry = 'VE';
+        let selectedVeRate = 'bcv_usd';
         let autoMotoTier = 'detal';
         let cartItems = [];
-        let socialMissionCount = 0;
+        let socialPosts = [];
+        let localMakers = [];
+        let missionActions = 0;
         let logoClickCount = 0;
         let logoClickTimer = null;
 
         let myPrinters = [
-            { id: 1, name: 'Impresora #1 (Alta Velocidad)', status: 'Disponible', job: 'Lista para nuevo pedido' },
-            { id: 2, name: 'Impresora #2 (PETG / ABS)', status: 'Imprimiendo 78%', job: 'Lote 12 Porta-Teléfonos Moto' }
+            { id: 1, name: 'Impresora #1 (Alta Velocidad)', status: 'Disponible', job: 'Lista para pedido' },
+            { id: 2, name: 'Impresora #2 (PETG / ABS)', status: 'Disponible', job: 'Calibrada 0.4mm' }
         ];
         let partnerNotes = [];
 
         let autoMotoCatalog = [
-            { id: 'def-am-1', title: 'Porta-Teléfono Moto Bera / EK / Empire', mat: 'PETG Reforzado UV', detal: 12.00, mayor: 7.80, author: 'Admin DTI Taller', city: 'Maracay, Aragua', imageUrl: '' },
-            { id: 'def-am-2', title: 'Base GPS / Odómetro Universal 22mm', mat: 'ABS Alta Temperatura', detal: 14.50, mayor: 9.40, author: 'Admin DTI Taller', city: 'Maracay, Aragua', imageUrl: '' },
-            { id: 'def-am-3', title: 'Organizador Consola Hilux / Fortuner', mat: 'PETG Texturizado', detal: 18.00, mayor: 11.70, author: 'Admin DTI Taller', city: 'Maracay, Aragua', imageUrl: '' },
-            { id: 'def-am-4', title: 'Kit 4 Tapas Válvulas Racing Personalizadas', mat: 'TPU / PETG', detal: 6.50, mayor: 4.20, author: 'Admin DTI Taller', city: 'Maracay, Aragua', imageUrl: '' }
+            { id: 'def-am-1', title: 'Porta-Teléfono Moto Bera / EK Reforzado', mat: 'PETG Negro UV', detal: 12.00, mayor: 7.80, author: 'Admin DTI Taller', imageUrl: '' },
+            { id: 'def-am-2', title: 'Kit 4 Tapas Válvula Neumático Deportivas', mat: 'ABS Alta Temp', detal: 4.50, mayor: 2.90, author: 'Admin DTI Taller', imageUrl: '' },
+            { id: 'def-am-3', title: 'Soporte GPS / Tablero Trail & Enduro', mat: 'PETG Fibra', detal: 15.00, mayor: 9.75, author: 'Admin DTI Taller', imageUrl: '' },
+            { id: 'def-am-4', title: 'Organizador Consola Central Pickup / 4x4', mat: 'ABS Mate', detal: 18.00, mayor: 11.70, author: 'Admin DTI Taller', imageUrl: '' }
         ];
 
         let stlProducts = [
-            { id: 'def-stl-1', title: 'Pack 25 Llaveros Marcas de Moto (Listo para Vender)', cat: 'Pack Emprendedor', usd: 9.99, author: 'Admin DTI Taller', city: 'Maracay, Aragua', url: '', imageUrl: '' },
-            { id: 'def-stl-2', title: 'Soporte Pareja Control PS5 + Audífonos', cat: 'Hogar & Oficina', usd: 4.50, author: 'Admin DTI Taller', city: 'Maracay, Aragua', url: '', imageUrl: '' },
-            { id: 'def-stl-3', title: 'Adaptador Toma Aire Racing Universal', cat: 'Auto & Moto', usd: 6.00, author: 'Admin DTI Taller', city: 'Maracay, Aragua', url: '', imageUrl: '' },
-            { id: 'def-stl-4', title: 'Base Lámpara Litofanía Curva LED 15cm', cat: 'Litofanías', usd: 3.50, author: 'Admin DTI Taller', city: 'Maracay, Aragua', url: '', imageUrl: '' }
+            { id: 'def-stl-1', title: 'Pack 25 Llaveros Emprendedor Editables', cat: 'Pack Emprendedor', usd: 6.50, author: 'Admin DTI Taller', url: '', imageUrl: '' },
+            { id: 'def-stl-2', title: 'Base Lámpara Litofanía Curva + Canal LED', cat: 'Litofanías', usd: 3.50, author: 'Admin DTI Taller', url: '', imageUrl: '' },
+            { id: 'def-stl-3', title: 'Soporte Pared Casco Moto + Gancho Llaves', cat: 'Auto & Moto', usd: 4.99, author: 'Admin DTI Taller', url: '', imageUrl: '' },
+            { id: 'def-stl-4', title: 'Organizador Modular Escritorio Hexagonal', cat: 'Hogar & Oficina', usd: 4.00, author: 'Admin DTI Taller', url: '', imageUrl: '' }
         ];
 
-        let socialPosts = [];
-        let localMakers = [];
-        let productReviewsCache = {};
-        let currentSelectedProduct = null;
-        let selectedReviewStars = 5;
-
         // =========================================================
-        // 2. SESIÓN, PERFIL Y ACCESO SECRETO ADMIN (3 CLICS EN LOGO)
+        // 2. AUTENTICACIÓN, PERFIL Y ACCESO SECRETO ADMIN
         // =========================================================
         async function initSessionGuard() {
-            if (sb) {
-                const { data: { session } } = await sb.auth.getSession();
-                if (!session && !isPreviewSandbox) {
-                    window.location.href = 'index.html';
-                    return;
-                }
-                if (session?.user) {
-                    currentUser.id = session.user.id;
-                    currentUser.email = session.user.email;
-                    const { data: perfil } = await sb.from('perfiles').select('*').eq('id', session.user.id).single();
-                    if (perfil) {
-                        currentUser = { ...currentUser, ...perfil };
-                    }
-                    if (currentUser.email === 'platayoro1515@gmail.com') {
-                        currentUser.rol = 'admin';
-                    }
-                }
-            } else {
-                const saved = JSON.parse(localStorage.getItem('dti_active_user') || 'null');
-                if (saved) currentUser = { ...currentUser, ...saved };
+            if (!sb) {
+                updateUserUI();
+                return;
             }
-            activeCountry = currentUser.pais || 'VE';
+            const { data: { session } } = await sb.auth.getSession();
+            if (!session) {
+                if (!isPreviewSandbox) window.location.href = 'index.html';
+                updateUserUI();
+                return;
+            }
+
+            currentUser.id = session.user.id;
+            currentUser.email = session.user.email || '';
+
+            const { data: profile } = await sb.from('perfiles').select('*').eq('id', currentUser.id).single();
+            if (profile) {
+                currentUser.nombre = profile.nombre || currentUser.email.split('@')[0];
+                currentUser.pais = profile.pais || 'VE';
+                currentUser.ciudad = profile.ciudad || 'Maracay, Aragua';
+                currentUser.es_maker = Boolean(profile.es_maker);
+                currentUser.dti_coins = Number(profile.dti_coins) || 50;
+                currentUser.rol = (currentUser.email === ADMIN_EMAIL || profile.rol === 'admin') ? 'admin' : 'usuario';
+            } else if (currentUser.email === ADMIN_EMAIL) {
+                currentUser.rol = 'admin';
+            }
+
+            setCountry(currentUser.pais, false);
             updateUserUI();
-            setCountry(activeCountry);
         }
 
         function updateUserUI() {
@@ -1167,36 +1200,33 @@
             if (document.getElementById('composer-avatar')) document.getElementById('composer-avatar').textContent = initials;
             if (document.getElementById('profile-big-avatar')) document.getElementById('profile-big-avatar').textContent = initials;
 
-            if (document.getElementById('sidebar-username')) document.getElementById('sidebar-username').textContent = currentUser.nombre || 'Maker DTI';
-            if (document.getElementById('profile-full-name')) document.getElementById('profile-full-name').textContent = currentUser.nombre || 'Maker DTI';
+            if (document.getElementById('sidebar-username')) document.getElementById('sidebar-username').textContent = currentUser.nombre;
+            if (document.getElementById('profile-full-name')) document.getElementById('profile-full-name').textContent = currentUser.nombre;
 
             const flag = currentUser.pais === 'CO' ? '🇨🇴' : '🇻🇪';
-            const locText = `${flag} ${currentUser.ciudad || 'Venezuela'}`;
-            if (document.getElementById('sidebar-city')) document.getElementById('sidebar-city').textContent = locText;
-            if (document.getElementById('profile-location-label')) document.getElementById('profile-location-label').textContent = locText;
+            if (document.getElementById('sidebar-city')) document.getElementById('sidebar-city').textContent = `${flag} ${currentUser.ciudad}`;
+            if (document.getElementById('profile-location-label')) document.getElementById('profile-location-label').textContent = `${flag} ${currentUser.ciudad} • ${currentUser.email}`;
 
-            const coins = Number(currentUser.dti_coins) || 0;
-            if (document.getElementById('user-coins')) document.getElementById('user-coins').textContent = coins;
-            if (document.getElementById('profile-coins-stat')) document.getElementById('profile-coins-stat').textContent = coins;
-            if (document.getElementById('coins-store-balance')) document.getElementById('coins-store-balance').textContent = coins;
+            if (document.getElementById('user-coins')) document.getElementById('user-coins').textContent = currentUser.dti_coins;
+            if (document.getElementById('profile-coins-stat')) document.getElementById('profile-coins-stat').textContent = currentUser.dti_coins;
+            if (document.getElementById('coins-store-balance')) document.getElementById('coins-store-balance').textContent = currentUser.dti_coins;
 
-            if (document.getElementById('toggle-maker-status')) {
-                document.getElementById('toggle-maker-status').checked = !!currentUser.es_maker;
-            }
+            const makerChk = document.getElementById('toggle-maker-status');
+            if (makerChk) makerChk.checked = Boolean(currentUser.es_maker);
         }
 
         function handleLogoSecretClick() {
             logoClickCount++;
             clearTimeout(logoClickTimer);
-            logoClickTimer = setTimeout(() => { logoClickCount = 0; }, 900);
+            logoClickTimer = setTimeout(() => { logoClickCount = 0; }, 1200);
 
             if (logoClickCount >= 3) {
                 logoClickCount = 0;
-                if (currentUser.rol === 'admin' || currentUser.email === 'platayoro1515@gmail.com') {
+                if (currentUser.rol === 'admin' || currentUser.email === ADMIN_EMAIL) {
                     switchView('workshop');
                     loadAdminOrders();
                     loadAdminManagementData();
-                    showToast('🔓 Acceso Admin concedido: Mi Taller');
+                    showToast('🔐 Acceso Admin concedido: Panel Mi Taller');
                 } else {
                     switchView('feed');
                 }
@@ -1212,6 +1242,19 @@
             else showToast('Sesión cerrada');
         }
 
+        async function toggleUserMakerStatus() {
+            const isChecked = document.getElementById('toggle-maker-status').checked;
+            currentUser.es_maker = isChecked;
+            if (sb && currentUser.id) {
+                await sb.from('perfiles').update({ es_maker: isChecked }).eq('id', currentUser.id);
+                await loadRealMakersFromSupabase();
+            }
+            showToast(isChecked ? '✅ ¡Ahora apareces en el directorio de Makers!' : 'Modo Maker desactivado');
+        }
+
+        // =========================================================
+        // 3. NAVEGACIÓN ENTRE VISTAS
+        // =========================================================
         function switchView(viewName) {
             document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
             const target = document.getElementById(`view-${viewName}`);
@@ -1228,19 +1271,26 @@
             }
 
             if (viewName === 'studio') setTimeout(initThreeStudioViewer, 80);
+            if (viewName === 'keychain') setTimeout(initKeychain3DViewer, 80);
+            if (viewName === 'catalog') renderCatalogGrid();
+            if (viewName === 'automoto') renderAutoMotoGrid();
+            if (viewName === 'makers') renderMakersList();
+            if (viewName === 'profile') loadUserOrdersAndDownloads();
             if (viewName === 'workshop') {
                 loadAdminOrders();
                 loadAdminManagementData();
             }
-            if (viewName === 'profile') loadUserOrdersAndDownloads();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         // =========================================================
-        // 3. MOTOR MULTI-TASA BINACIONAL (VENEZUELA & COLOMBIA)
+        // 4. MOTOR MULTI-TASA EN VIVO (VZLA BCV/BINANCE Y COLOMBIA COP)
         // =========================================================
         async function loadGlobalRatesFromSupabase() {
-            if (!sb) return;
+            if (!sb) {
+                updateRatesUI();
+                refreshAllPrices();
+                return;
+            }
             const { data } = await sb.from('configuracion_global').select('*').eq('id', 1).single();
             if (data) {
                 globalRates.bcv_usd = Number(data.tasa_bcv_usd) || 936.35;
@@ -1257,46 +1307,37 @@
                 if (document.getElementById('admin-rate-cop')) document.getElementById('admin-rate-cop').value = globalRates.cop;
             }
             updateRatesUI();
-        }
-
-        function setCountry(country) {
-            activeCountry = country;
-            const btnVE = document.getElementById('btn-country-VE');
-            const btnCO = document.getElementById('btn-country-CO');
-            const veSelector = document.getElementById('ve-rate-selector-box');
-            const veSummary = document.getElementById('ve-rates-summary');
-
-            if (country === 'VE') {
-                btnVE.className = 'px-2.5 py-1 rounded-full bg-[#1877f2] text-white transition';
-                btnCO.className = 'px-2.5 py-1 rounded-full text-[#b0b3b8] hover:text-white transition';
-                if (veSelector) veSelector.classList.remove('hidden');
-                if (veSummary) veSummary.classList.remove('hidden');
-                if (document.getElementById('checkout-method-title')) {
-                    document.getElementById('checkout-method-title').textContent = '📲 Datos Pago Móvil Venezuela:';
-                    document.getElementById('checkout-method-details').innerHTML = 'Banco: <strong class="text-white">Banesco (0134)</strong> • Tel: <strong class="text-white">0412-5559876</strong> • CI/RIF: <strong class="text-white">V-24.555.123</strong>';
-                }
-            } else {
-                btnCO.className = 'px-2.5 py-1 rounded-full bg-amber-500 text-black transition';
-                btnVE.className = 'px-2.5 py-1 rounded-full text-[#b0b3b8] hover:text-white transition';
-                if (veSelector) veSelector.classList.add('hidden');
-                if (veSummary) veSummary.classList.add('hidden');
-                if (document.getElementById('checkout-method-title')) {
-                    document.getElementById('checkout-method-title').textContent = '🇨🇴 Datos Nequi / Bancolombia:';
-                    document.getElementById('checkout-method-details').innerHTML = 'Nequi / Daviplata: <strong class="text-white">310-555-8921</strong> • Ahorros Bancolombia: <strong class="text-white">458-000192-11</strong>';
-                }
-            }
-            updateRatesUI();
             refreshAllPrices();
         }
 
-        function selectVeRateType(type) {
-            activeVeRateType = type;
-            ['bcv_usd', 'bcv_eur', 'binance'].forEach(t => {
-                const b = document.getElementById(`rate-btn-${t}`);
-                if (!b) return;
-                b.className = t === type
-                    ? 'py-1 rounded bg-[#1877f2] text-white transition'
-                    : 'py-1 rounded text-[#b0b3b8] hover:text-white transition';
+        function setCountry(country, refresh = true) {
+            currentCountry = country;
+            const btnVE = document.getElementById('btn-country-VE');
+            const btnCO = document.getElementById('btn-country-CO');
+            if (country === 'VE') {
+                btnVE.className = 'px-2.5 py-1 rounded-full bg-[#1877f2] text-white transition';
+                btnCO.className = 'px-2.5 py-1 rounded-full text-[#b0b3b8] hover:text-white transition';
+                document.getElementById('ve-rate-selector-box')?.classList.remove('hidden');
+                document.getElementById('ve-rates-summary')?.classList.remove('hidden');
+                document.getElementById('checkout-method-title').textContent = '📲 Datos Pago Móvil / Binance Venezuela:';
+                document.getElementById('checkout-method-details').innerHTML = 'Banco: <strong class="text-white">Banesco (0134)</strong> • Tel: <strong class="text-white">0412-5559876</strong> • CI: <strong class="text-white">V-24.555.123</strong>';
+            } else {
+                btnCO.className = 'px-2.5 py-1 rounded-full bg-[#1877f2] text-white transition';
+                btnVE.className = 'px-2.5 py-1 rounded-full text-[#b0b3b8] hover:text-white transition';
+                document.getElementById('ve-rate-selector-box')?.classList.add('hidden');
+                document.getElementById('ve-rates-summary')?.classList.add('hidden');
+                document.getElementById('checkout-method-title').textContent = '📲 Datos Nequi / Daviplata Colombia:';
+                document.getElementById('checkout-method-details').innerHTML = 'Nequi / Daviplata: <strong class="text-white">310-555-8899</strong> • Titular: <strong class="text-white">DTI Store 3D SAS</strong>';
+            }
+            updateRatesUI();
+            if (refresh) refreshAllPrices();
+        }
+
+        function selectVeRateType(rateKey) {
+            selectedVeRate = rateKey;
+            ['bcv_usd', 'bcv_eur', 'binance'].forEach(k => {
+                const b = document.getElementById(`rate-btn-${k}`);
+                if (b) b.className = k === rateKey ? 'py-1 rounded bg-[#1877f2] text-white transition' : 'py-1 rounded text-[#b0b3b8] hover:text-white transition';
             });
             updateRatesUI();
             refreshAllPrices();
@@ -1304,19 +1345,24 @@
 
         function updateRatesUI() {
             const disp = document.getElementById('exchange-rate-display');
-            const suffix = document.getElementById('currency-suffix');
-            const label = document.getElementById('rate-label');
+            const lbl = document.getElementById('rate-label');
+            const suf = document.getElementById('currency-suffix');
+            if (!disp) return;
 
-            if (activeCountry === 'VE') {
-                const rateVal = globalRates[activeVeRateType] || globalRates.bcv_usd;
-                const labelMap = { bcv_usd: '1 USD (BCV) =', bcv_eur: '1 EUR (BCV) =', binance: '1 USDT (Binance) =' };
-                if (label) label.textContent = labelMap[activeVeRateType];
-                if (disp) disp.textContent = rateVal.toFixed(2);
-                if (suffix) suffix.textContent = 'Bs.';
+            if (currentCountry === 'CO') {
+                lbl.textContent = '1 USD (TRM) =';
+                disp.textContent = globalRates.cop.toLocaleString('es-CO');
+                suf.textContent = 'COP';
             } else {
-                if (label) label.textContent = '1 USD (TRM) =';
-                if (disp) disp.textContent = Math.round(globalRates.cop).toLocaleString('es-CO');
-                if (suffix) suffix.textContent = 'COP';
+                const map = {
+                    bcv_usd: { label: '1 USD (BCV) =', val: globalRates.bcv_usd },
+                    bcv_eur: { label: '1 EUR (BCV) =', val: globalRates.bcv_eur },
+                    binance: { label: '1 USDT (P2P) =', val: globalRates.binance }
+                };
+                const sel = map[selectedVeRate] || map.bcv_usd;
+                lbl.textContent = sel.label;
+                disp.textContent = sel.val.toFixed(2);
+                suf.textContent = 'Bs.';
             }
 
             if (document.getElementById('lbl-bcv-usd')) document.getElementById('lbl-bcv-usd').textContent = `Bs. ${globalRates.bcv_usd.toFixed(2)}`;
@@ -1326,14 +1372,13 @@
 
         function formatPrice(usdAmount) {
             const usd = Number(usdAmount) || 0;
-            if (activeCountry === 'VE') {
-                const rate = globalRates[activeVeRateType] || globalRates.bcv_usd;
-                const bs = (usd * rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                return `$${usd.toFixed(2)} • Bs. ${bs}`;
-            } else {
-                const cop = Math.round(usd * globalRates.cop).toLocaleString('es-CO');
-                return `$${usd.toFixed(2)} • $${cop} COP`;
+            if (currentCountry === 'CO') {
+                const copVal = Math.round(usd * globalRates.cop);
+                return `$${usd.toFixed(2)} • ${copVal.toLocaleString('es-CO')} COP`;
             }
+            const rate = selectedVeRate === 'bcv_eur' ? globalRates.bcv_eur : (selectedVeRate === 'binance' ? globalRates.binance : globalRates.bcv_usd);
+            const bsVal = usd * rate;
+            return `$${usd.toFixed(2)} • Bs. ${bsVal.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         }
 
         function refreshAllPrices() {
@@ -1344,43 +1389,60 @@
             renderAutoMotoGrid();
             renderCatalogGrid();
             renderCartUI();
-            if (document.getElementById('quote-total')) recalculateSTLQuote();
+            updateKeychainPreview();
+            updateLithoPrice();
+            recalculateSTLQuote();
         }
 
         // =========================================================
-        // 4. MURO SOCIAL INTERACTIVO, IMÁGENES Y MISIÓN VIRAL COINS
+        // 5. SUBIDA DE IMÁGENES Y MURO SOCIAL REAL
         // =========================================================
-        async function uploadImageToStorage(file, prefix = 'img') {
+        async function uploadImageToStorage(file, folder = 'general') {
             if (!file) return '';
             if (sb) {
-                const path = `${prefix}_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
-                const { data: up } = await sb.storage.from('imagenes-3d').upload(path, file);
-                if (up) {
-                    const { data: pub } = sb.storage.from('imagenes-3d').getPublicUrl(path);
+                const safeName = `${folder}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+                const { data, error } = await sb.storage.from('imagenes-3d').upload(safeName, file);
+                if (!error && data) {
+                    const { data: pub } = sb.storage.from('imagenes-3d').getPublicUrl(safeName);
                     if (pub?.publicUrl) return pub.publicUrl;
                 }
             }
-            return await new Promise(resolve => {
+            return new Promise(resolve => {
                 const reader = new FileReader();
                 reader.onload = e => resolve(e.target.result);
                 reader.readAsDataURL(file);
             });
         }
 
-        function updatePostImageLabel(event) {
+        function previewPostImage(event) {
             const file = event.target.files?.[0];
-            const lbl = document.getElementById('post-image-label');
-            if (lbl) lbl.textContent = file ? `Foto: ${file.name.substring(0, 14)}...` : 'Adjuntar Imagen';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                document.getElementById('post-image-preview').src = e.target.result;
+                document.getElementById('post-image-preview-wrap').classList.remove('hidden');
+                document.getElementById('post-image-label').textContent = 'Foto lista';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearPostImagePreview() {
+            document.getElementById('new-post-image').value = '';
+            document.getElementById('post-image-preview-wrap').classList.add('hidden');
+            document.getElementById('post-image-label').textContent = 'Adjuntar Imagen';
         }
 
         async function loadRealSocialPosts() {
-            if (!sb) {
-                renderSocialFeed();
-                return;
-            }
-            const { data } = await sb.from('publicaciones').select('*').order('creado_en', { ascending: false });
-            if (data) {
-                socialPosts = data.map(p => ({
+            const container = document.getElementById('social-feed-container');
+            if (!container) return;
+
+            if (sb) {
+                const { data, error } = await sb.from('publicaciones').select('*').order('creado_en', { ascending: false });
+                if (error) {
+                    container.innerHTML = `<div class="fb-card rounded-xl p-4 text-xs text-rose-400">Error leyendo publicaciones: ${error.message}</div>`;
+                    return;
+                }
+                socialPosts = (data || []).map(p => ({
                     id: p.id,
                     author: p.autor_nombre,
                     city: p.ciudad,
@@ -1388,20 +1450,18 @@
                     text: p.contenido,
                     imageUrl: p.imagen_url || '',
                     likes: Number(p.likes) || 0,
-                    time: new Date(p.creado_en).toLocaleDateString('es-VE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+                    date: new Date(p.creado_en).toLocaleDateString('es-VE', { day: '2-digit', month: 'short' })
                 }));
             }
-            renderSocialFeed();
+            renderSocialFeed(socialPosts);
+            renderAdminManageLists();
         }
 
-        function renderSocialFeed(filterText = '') {
+        function renderSocialFeed(list) {
             const container = document.getElementById('social-feed-container');
             if (!container) return;
-            const list = filterText
-                ? socialPosts.filter(p => (p.text + p.author + p.city).toLowerCase().includes(filterText.toLowerCase()))
-                : socialPosts;
 
-            if (list.length === 0) {
+            if (!list || list.length === 0) {
                 container.innerHTML = `
                     <div class="fb-card rounded-xl p-6 text-center space-y-2">
                         <i data-lucide="sparkles" class="w-8 h-8 text-[#2d88ff] mx-auto"></i>
@@ -1413,30 +1473,30 @@
                 return;
             }
 
-            container.innerHTML = list.map(p => `
+            container.innerHTML = list.map(post => `
                 <article class="fb-card rounded-xl p-4 space-y-3">
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2.5">
                             <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-[#1877f2] to-cyan-500 flex items-center justify-center font-bold text-xs text-white">
-                                ${(p.author || 'DT').substring(0, 2).toUpperCase()}
+                                ${(post.author || 'DT').substring(0, 2).toUpperCase()}
                             </div>
                             <div>
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-xs font-bold text-white">${p.author}</span>
-                                    <span class="px-2 py-0.5 rounded-full bg-[#1877f2]/20 text-[#2d88ff] text-[10px] font-bold">${p.badge}</span>
-                                </div>
-                                <p class="text-[11px] text-[#b0b3b8]">📍 ${p.city} • ${p.time || 'Reciente'}</p>
+                                <p class="text-xs font-bold text-white flex items-center gap-1.5">
+                                    ${post.author}
+                                    <span class="px-2 py-0.5 rounded-full bg-[#2d88ff]/15 text-[#2d88ff] text-[10px]">${post.badge}</span>
+                                </p>
+                                <p class="text-[11px] text-[#b0b3b8]">${post.city} • ${post.date || 'Hoy'}</p>
                             </div>
                         </div>
                     </div>
-                    <p class="text-xs text-[#e4e6eb] leading-relaxed whitespace-pre-line">${p.text}</p>
-                    ${p.imageUrl ? `<img src="${p.imageUrl}" alt="Publicación 3D" class="w-full max-h-80 object-cover rounded-xl border border-[#393a3b]">` : ''}
+                    <p class="text-xs text-[#e4e6eb] leading-relaxed">${post.text}</p>
+                    ${post.imageUrl ? `<img src="${post.imageUrl}" class="w-full max-h-80 object-cover rounded-xl border border-[#393a3b]" alt="Imagen publicación">` : ''}
                     <div class="flex items-center justify-between pt-2 border-t border-[#393a3b] text-xs text-[#b0b3b8]">
-                        <button onclick="likeSocialPost('${p.id}')" class="flex items-center gap-1.5 hover:text-[#2d88ff] transition font-semibold">
-                            <i data-lucide="thumbs-up" class="w-4 h-4"></i> Me gusta (${p.likes})
+                        <button onclick="likeSocialPost('${post.id}')" class="flex items-center gap-1.5 hover:text-[#2d88ff] transition font-semibold">
+                            <i data-lucide="thumbs-up" class="w-4 h-4"></i> Me gusta (${post.likes})
                         </button>
-                        <button onclick="switchView('makers')" class="flex items-center gap-1.5 hover:text-emerald-400 transition font-semibold">
-                            <i data-lucide="message-circle" class="w-4 h-4"></i> Contactar Maker
+                        <button onclick="switchView('makers')" class="flex items-center gap-1.5 hover:text-emerald-400 transition">
+                            <i data-lucide="map-pin" class="w-4 h-4"></i> Cotizar en mi ciudad
                         </button>
                     </div>
                 </article>
@@ -1448,81 +1508,86 @@
             const input = document.getElementById('new-post-text');
             const imgInput = document.getElementById('new-post-image');
             const text = input.value.trim();
-            if (!text) return showToast('Escribe un mensaje para publicar en el muro');
+            if (!text && !imgInput.files?.[0]) return showToast('Escribe un mensaje o adjunta una foto primero');
 
-            const imageUrl = imgInput?.files?.[0] ? await uploadImageToStorage(imgInput.files[0], 'post') : '';
+            const imageUrl = imgInput.files?.[0] ? await uploadImageToStorage(imgInput.files[0], 'posts') : '';
 
             if (sb) {
                 const { error } = await sb.from('publicaciones').insert({
                     autor_id: currentUser.id,
                     autor_nombre: currentUser.nombre,
-                    ciudad: currentUser.ciudad || 'Venezuela',
-                    badge: currentUser.rol === 'admin' ? 'Taller Oficial DTI' : (currentUser.es_maker ? 'Maker Verificado' : 'Comunidad DTI'),
-                    contenido: text,
+                    ciudad: currentUser.ciudad,
+                    badge: currentUser.es_maker ? 'Maker Verificado' : 'Comunidad DTI',
+                    contenido: text || 'Compartió una imagen 3D',
                     imagen_url: imageUrl || null,
-                    likes: 1
+                    likes: 0
                 });
-                if (error) return showToast('⚠️ Error Supabase (publicaciones): ' + error.message);
+                if (error) return showToast('⚠️ Error publicando en Supabase: ' + error.message);
                 await loadRealSocialPosts();
             } else {
                 socialPosts.unshift({
                     id: Date.now(),
                     author: currentUser.nombre,
-                    city: currentUser.ciudad || 'Venezuela',
+                    city: currentUser.ciudad,
                     badge: 'Comunidad DTI',
-                    text,
+                    text: text || 'Compartió una imagen 3D',
                     imageUrl,
-                    likes: 1,
-                    time: 'Ahora'
+                    likes: 0,
+                    date: 'Ahora'
                 });
-                renderSocialFeed();
+                renderSocialFeed(socialPosts);
             }
 
             input.value = '';
-            if (imgInput) imgInput.value = '';
-            if (document.getElementById('post-image-label')) document.getElementById('post-image-label').textContent = 'Adjuntar Imagen';
-            incrementSocialMission();
-            showToast('🚀 ¡Publicación compartida en el muro!');
+            clearPostImagePreview();
+            advanceSocialMission();
+            showToast('✅ Publicado en el muro de DTI.Store3d');
         }
 
         async function likeSocialPost(postId) {
             const post = socialPosts.find(p => String(p.id) === String(postId));
             if (post) {
                 post.likes += 1;
-                renderSocialFeed();
+                renderSocialFeed(socialPosts);
                 if (sb && typeof postId === 'string' && postId.includes('-')) {
                     await sb.from('publicaciones').update({ likes: post.likes }).eq('id', postId);
                 }
             }
-            incrementSocialMission();
+            advanceSocialMission();
         }
 
-        async function incrementSocialMission() {
-            if (socialMissionCount >= 3) return;
-            socialMissionCount++;
-            const countEl = document.getElementById('social-mission-count');
-            const barEl = document.getElementById('social-mission-bar');
-            if (countEl) countEl.textContent = `${socialMissionCount}/3`;
-            if (barEl) barEl.style.width = `${(socialMissionCount / 3) * 100}%`;
-
-            if (socialMissionCount === 3) {
+        async function advanceSocialMission() {
+            if (missionActions >= 3) return;
+            missionActions++;
+            document.getElementById('social-mission-count').textContent = `${missionActions}/3`;
+            document.getElementById('social-mission-bar').style.width = `${(missionActions / 3) * 100}%`;
+            if (missionActions === 3) {
                 currentUser.dti_coins = (Number(currentUser.dti_coins) || 0) + 25;
                 updateUserUI();
                 if (sb && currentUser.id) {
                     await sb.from('perfiles').update({ dti_coins: currentUser.dti_coins }).eq('id', currentUser.id);
                 }
-                showToast('🎉 ¡Misión completada! Ganaste +25 DTI-Coins gratis');
+                showToast('🎉 ¡Misión completada! Ganaste +25 DTI-Coins');
             }
         }
 
         function filterCatalogAndPosts(query) {
-            renderSocialFeed(query);
-            renderCatalogGrid(query);
+            const q = (query || '').toLowerCase().trim();
+            if (!q) {
+                renderSocialFeed(socialPosts);
+                renderCatalogGrid();
+                renderAutoMotoGrid();
+                return;
+            }
+            renderSocialFeed(socialPosts.filter(p => p.text.toLowerCase().includes(q) || p.author.toLowerCase().includes(q)));
         }
 
         // =========================================================
-        // 5. CATÁLOGOS AUTO/MOTO, TIENDA STL, MODAL DETALLE Y RESEÑAS
+        // 6. PRODUCTOS (AUTO/MOTO, TIENDA STL), MODAL DE DETALLES Y RESEÑAS
         // =========================================================
+        let activeModalProduct = null;
+        let selectedReviewStars = 5;
+
         async function loadProductsFromSupabase() {
             if (!sb) {
                 renderAutoMotoGrid();
@@ -1531,29 +1596,26 @@
             }
             const { data } = await sb.from('productos').select('*').order('creado_en', { ascending: false });
             if (data && data.length > 0) {
-                const dbAutoMoto = data.filter(d => d.tipo === 'automoto' || d.categoria === 'Auto & Moto').map(d => ({
-                    id: d.id,
-                    title: d.titulo,
-                    mat: d.material || 'PETG / ABS',
-                    detal: Number(d.precio_usd),
-                    mayor: Number(d.precio_mayor_usd || (d.precio_usd * 0.65).toFixed(2)),
-                    author: d.autor_nombre || 'Admin DTI Taller',
-                    city: d.ciudad || 'Venezuela / Colombia',
-                    imageUrl: d.imagen_url || ''
+                const dbAuto = data.filter(p => p.tipo === 'automoto').map(p => ({
+                    id: p.id,
+                    title: p.titulo,
+                    mat: p.material || 'PETG Reforzado',
+                    detal: Number(p.precio_usd) || 10,
+                    mayor: Number(p.precio_mayor_usd) || Number((p.precio_usd * 0.65).toFixed(2)),
+                    author: p.autor_nombre || 'Admin DTI Taller',
+                    imageUrl: p.imagen_url || ''
                 }));
-                if (dbAutoMoto.length > 0) autoMotoCatalog = dbAutoMoto;
-
-                const dbStls = data.filter(d => d.tipo !== 'automoto').map(d => ({
-                    id: d.id,
-                    title: d.titulo,
-                    cat: d.categoria || 'STL Verificado',
-                    usd: Number(d.precio_usd),
-                    author: d.autor_nombre || 'Creador DTI',
-                    city: d.ciudad || 'Comunidad Verificada',
-                    url: d.archivo_url || '',
-                    imageUrl: d.imagen_url || ''
+                const dbStl = data.filter(p => p.tipo !== 'automoto').map(p => ({
+                    id: p.id,
+                    title: p.titulo,
+                    cat: p.categoria || 'Tienda STL',
+                    usd: Number(p.precio_usd) || 5,
+                    author: p.autor_nombre || 'Creador DTI',
+                    url: p.archivo_url || '',
+                    imageUrl: p.imagen_url || ''
                 }));
-                if (dbStls.length > 0) stlProducts = dbStls;
+                if (dbAuto.length > 0) autoMotoCatalog = dbAuto;
+                if (dbStl.length > 0) stlProducts = dbStl;
             }
             renderAutoMotoGrid();
             renderCatalogGrid();
@@ -1561,15 +1623,8 @@
 
         function setAutoMotoTier(tier) {
             autoMotoTier = tier;
-            const dBtn = document.getElementById('tier-detal');
-            const mBtn = document.getElementById('tier-mayor');
-            if (tier === 'detal') {
-                dBtn.className = 'px-3 py-1.5 rounded-lg bg-orange-600 text-white';
-                mBtn.className = 'px-3 py-1.5 rounded-lg text-[#b0b3b8]';
-            } else {
-                mBtn.className = 'px-3 py-1.5 rounded-lg bg-orange-600 text-white';
-                dBtn.className = 'px-3 py-1.5 rounded-lg text-[#b0b3b8]';
-            }
+            document.getElementById('tier-detal').className = tier === 'detal' ? 'px-3 py-1.5 rounded-lg bg-orange-600 text-white' : 'px-3 py-1.5 rounded-lg text-[#b0b3b8]';
+            document.getElementById('tier-mayor').className = tier === 'mayor' ? 'px-3 py-1.5 rounded-lg bg-orange-600 text-white' : 'px-3 py-1.5 rounded-lg text-[#b0b3b8]';
             renderAutoMotoGrid();
         }
 
@@ -1578,27 +1633,23 @@
             if (!grid) return;
             grid.innerHTML = autoMotoCatalog.map(item => {
                 const unitPrice = autoMotoTier === 'mayor' ? item.mayor : item.detal;
-                const totalUsd = autoMotoTier === 'mayor' ? (item.mayor * 12) : item.detal;
-                const label = autoMotoTier === 'mayor' ? `${item.title} (Lote 12 Uds Mayor)` : `${item.title} (1 Ud Detal)`;
+                const label = autoMotoTier === 'mayor' ? `${item.title} (Lote Mayorista 12 uds)` : item.title;
+                const total = autoMotoTier === 'mayor' ? unitPrice * 12 : unitPrice;
                 return `
                     <div class="bg-[#18191a] rounded-xl p-3.5 border border-[#393a3b] hover:border-orange-500/50 transition flex flex-col justify-between gap-2.5">
-                        <div onclick="openProductDetailModal('${item.id}', 'automoto')" class="cursor-pointer group">
-                            ${item.imageUrl ? `<img src="${item.imageUrl}" alt="${item.title}" class="w-full h-36 object-cover rounded-lg mb-2.5 border border-[#393a3b]">` : ''}
-                            <div class="flex items-center justify-between gap-1">
-                                <span class="text-[10px] px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-bold">${item.mat}</span>
-                                <span class="text-[10px] text-amber-400 font-semibold">★ Ver creador y reseñas</span>
+                        <div onclick="openProductDetailModal('${item.id}', 'automoto')" class="cursor-pointer space-y-2">
+                            ${item.imageUrl ? `<img src="${item.imageUrl}" class="w-full h-36 object-cover rounded-lg border border-[#393a3b]" alt="${item.title}">` : ''}
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] px-2 py-0.5 rounded bg-orange-500/15 text-orange-300 font-bold">${item.mat}</span>
+                                <span class="text-[10px] text-amber-400 font-bold">★ Reseñas</span>
                             </div>
-                            <h3 class="text-xs font-bold text-white group-hover:text-orange-300 transition mt-2">${item.title}</h3>
-                            <p class="text-[10px] text-[#b0b3b8] mt-0.5">Subido por: <strong class="text-white">${item.author || 'Admin DTI Taller'}</strong></p>
-                            <p class="text-[11px] text-[#b0b3b8] mt-1">${autoMotoTier === 'mayor' ? 'Precio Mayorista (12 uds):' : 'Precio Unitario Detal:'}</p>
-                            <p class="text-xs font-bold text-emerald-400">${formatPrice(unitPrice)} c/u</p>
+                            <h3 class="text-xs font-bold text-white hover:text-orange-300 transition">${item.title}</h3>
+                            <p class="text-[10px] text-[#b0b3b8]">Por: <strong class="text-white">${item.author || 'Admin DTI Taller'}</strong> • ${autoMotoTier === 'mayor' ? `Lote 12 uds ($${unitPrice.toFixed(2)} c/u)` : 'Precio por unidad'}</p>
                         </div>
-                        <div class="flex gap-1.5">
-                            <button onclick="openProductDetailModal('${item.id}', 'automoto')" class="px-2.5 py-2 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-amber-400 text-xs font-bold" title="Ver detalles y reseñas">
-                                ★
-                            </button>
-                            <button onclick="addToCart('${label.replace(/'/g, '')}', ${totalUsd}, '${item.mat}')" class="flex-1 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold">
-                                ${autoMotoTier === 'mayor' ? 'Pedir Lote 12 Uds' : 'Agregar al Carrito'}
+                        <div class="flex items-center justify-between pt-2 border-t border-[#393a3b]">
+                            <span class="text-xs font-bold text-emerald-400">${formatPrice(total)}</span>
+                            <button onclick="addToCart('${label.replace(/'/g, "\\'")}', ${total}, '${item.mat}')" class="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-bold">
+                                Agregar
                             </button>
                         </div>
                     </div>
@@ -1606,88 +1657,81 @@
             }).join('');
         }
 
-        function renderCatalogGrid(filterText = '') {
+        function renderCatalogGrid() {
             const grid = document.getElementById('catalog-products-grid');
             if (!grid) return;
-            const list = filterText
-                ? stlProducts.filter(p => (p.title + p.cat).toLowerCase().includes(filterText.toLowerCase()))
-                : stlProducts;
-
-            grid.innerHTML = list.map(p => `
+            grid.innerHTML = stlProducts.map(p => `
                 <div class="bg-[#18191a] rounded-xl p-3.5 border border-[#393a3b] hover:border-cyan-500/50 transition flex flex-col justify-between gap-2.5">
-                    <div onclick="openProductDetailModal('${p.id}', 'stl')" class="cursor-pointer group">
-                        ${p.imageUrl ? `<img src="${p.imageUrl}" alt="${p.title}" class="w-full h-36 object-cover rounded-lg mb-2.5 border border-[#393a3b]">` : ''}
-                        <div class="flex items-center justify-between gap-1">
-                            <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">${p.cat}</span>
-                            <span class="text-[10px] text-amber-400 font-semibold">★ Creador & Reseñas</span>
+                    <div onclick="openProductDetailModal('${p.id}', 'stl')" class="cursor-pointer space-y-2">
+                        ${p.imageUrl ? `<img src="${p.imageUrl}" class="w-full h-36 object-cover rounded-lg border border-[#393a3b]" alt="${p.title}">` : ''}
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-bold">${p.cat}</span>
+                            <span class="text-[10px] text-amber-400 font-bold">★ Ver ficha y reseñas</span>
                         </div>
-                        <h3 class="text-xs font-bold text-white group-hover:text-cyan-300 transition mt-2">${p.title}</h3>
-                        <p class="text-[10px] text-[#b0b3b8] mt-0.5">Por: <strong class="text-white">${p.author || 'DTI.Store3d'}</strong></p>
+                        <h3 class="text-xs font-bold text-white hover:text-cyan-300 transition">${p.title}</h3>
+                        <p class="text-[10px] text-[#b0b3b8]">Subido por: <strong class="text-white">${p.author || 'Admin DTI Taller'}</strong></p>
                     </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-[#393a3b] gap-1.5">
+                    <div class="flex items-center justify-between pt-2 border-t border-[#393a3b]">
                         <span class="text-xs font-bold text-emerald-400">${formatPrice(p.usd)}</span>
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="openProductDetailModal('${p.id}', 'stl')" class="px-2.5 py-1.5 rounded-lg bg-[#3a3b3c] hover:bg-[#4e4f50] text-amber-400 text-xs font-bold" title="Ver información y calificaciones">
-                                ★
-                            </button>
-                            <button onclick="addToCart('Archivo STL: ${p.title.replace(/'/g, '')}', ${p.usd}, 'Descarga Digital STL', '${p.url || ''}')" class="px-3 py-1.5 rounded-lg bg-[#1877f2] hover:bg-[#166fe5] text-white text-xs font-bold">
-                                Comprar STL
-                            </button>
-                        </div>
+                        <button onclick="addToCart('STL: ${p.title.replace(/'/g, "\\'")}', ${p.usd}, '${p.cat}', '${p.url || ''}')" class="px-3 py-1.5 rounded-lg bg-[#1877f2] hover:bg-[#166fe5] text-white text-[11px] font-bold">
+                            Comprar STL
+                        </button>
                     </div>
                 </div>
             `).join('');
         }
 
-        // MODAL DE DETALLE DE PRODUCTO, CREADOR Y RESEÑAS
-        async function openProductDetailModal(id, type) {
-            const product = type === 'automoto'
+        async function openProductDetailModal(id, tipo) {
+            const item = tipo === 'automoto'
                 ? autoMotoCatalog.find(i => String(i.id) === String(id))
                 : stlProducts.find(i => String(i.id) === String(id));
-            if (!product) return;
+            if (!item) return;
 
-            currentSelectedProduct = { ...product, type };
-
-            document.getElementById('modal-prod-category').textContent = type === 'automoto' ? (product.mat || 'Auto & Moto') : (product.cat || 'Tienda STL');
-            document.getElementById('modal-prod-title').textContent = product.title;
-
-            const priceVal = type === 'automoto'
-                ? (autoMotoTier === 'mayor' ? product.mayor * 12 : product.detal)
-                : product.usd;
-            document.getElementById('modal-prod-price').textContent = formatPrice(priceVal);
+            const priceUsd = tipo === 'automoto' ? (autoMotoTier === 'mayor' ? item.mayor * 12 : item.detal) : item.usd;
+            activeModalProduct = {
+                id: String(item.id),
+                tipo,
+                title: item.title,
+                category: tipo === 'automoto' ? `Auto & Moto • ${item.mat}` : item.cat,
+                priceUsd,
+                author: item.author || 'Admin DTI Taller',
+                imageUrl: item.imageUrl || '',
+                downloadUrl: item.url || ''
+            };
 
             const imgEl = document.getElementById('modal-prod-img');
-            if (product.imageUrl) {
-                imgEl.src = product.imageUrl;
+            if (activeModalProduct.imageUrl) {
+                imgEl.src = activeModalProduct.imageUrl;
                 imgEl.classList.remove('hidden');
             } else {
                 imgEl.classList.add('hidden');
             }
 
-            const authorName = product.author || 'Admin DTI Taller';
-            document.getElementById('modal-creator-name').innerHTML = `${authorName} <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px]">Verificado</span>`;
-            document.getElementById('modal-creator-avatar').textContent = authorName.substring(0, 2).toUpperCase();
-            document.getElementById('modal-creator-meta').textContent = `📍 ${product.city || 'Venezuela / Colombia'} • Calidad Verificada`;
+            document.getElementById('modal-prod-category').textContent = activeModalProduct.category;
+            document.getElementById('modal-prod-title').textContent = activeModalProduct.title;
+            document.getElementById('modal-prod-price').textContent = formatPrice(priceUsd);
+            document.getElementById('modal-prod-desc').textContent = tipo === 'automoto'
+                ? `Pieza fabricada en ${item.mat} de alta resistencia mecánica y térmica. Disponible al detal o por lotes mayoristas.`
+                : `Archivo digital .STL optimizado para impresión 3D sin errores de malla. Incluye licencia comercial para imprimir y vender en tu taller.`;
 
-            const buyBtn = document.getElementById('modal-prod-buy-btn');
-            buyBtn.onclick = () => {
-                if (type === 'automoto') {
-                    const label = autoMotoTier === 'mayor' ? `${product.title} (Lote 12 Uds Mayor)` : `${product.title} (1 Ud Detal)`;
-                    addToCart(label, priceVal, product.mat);
-                } else {
-                    addToCart(`Archivo STL: ${product.title}`, product.usd, 'Descarga Digital STL', product.url || '');
-                }
+            document.getElementById('modal-creator-name').innerHTML = `${activeModalProduct.author} <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px]">Verificado</span>`;
+            document.getElementById('modal-creator-avatar').textContent = activeModalProduct.author.substring(0, 2).toUpperCase();
+
+            document.getElementById('modal-prod-buy-btn').onclick = () => {
+                const label = tipo === 'stl' ? `STL: ${activeModalProduct.title}` : activeModalProduct.title;
+                addToCart(label, activeModalProduct.priceUsd, activeModalProduct.category, activeModalProduct.downloadUrl);
                 closeProductDetailModal();
             };
 
             setReviewStars(5);
             document.getElementById('product-detail-modal').classList.remove('hidden');
-            await loadProductReviews(product.id);
+            await loadProductReviews(activeModalProduct.id);
+            lucide.createIcons();
         }
 
         function closeProductDetailModal() {
             document.getElementById('product-detail-modal').classList.add('hidden');
-            currentSelectedProduct = null;
+            activeModalProduct = null;
         }
 
         function setReviewStars(count) {
@@ -1696,154 +1740,91 @@
                 1: '1 estrella (Malo)',
                 2: '2 estrellas (Regular)',
                 3: '3 estrellas (Bueno)',
-                4: '4 estrellas (Muy Bueno)',
+                4: '4 estrellas (Muy bueno)',
                 5: '5 estrellas (Excelente)'
             };
-            document.getElementById('modal-selected-stars-label').textContent = labels[count] || '5 estrellas';
             document.querySelectorAll('#modal-star-selector .star-btn').forEach((btn, idx) => {
                 btn.className = idx < count
                     ? 'star-btn text-xl text-amber-400 hover:scale-110 transition'
                     : 'star-btn text-xl text-zinc-600 hover:scale-110 transition';
             });
+            document.getElementById('modal-selected-stars-label').textContent = labels[count] || '5 estrellas';
         }
 
         async function loadProductReviews(productId) {
-            const listEl = document.getElementById('modal-reviews-list');
-            listEl.innerHTML = '<p class="text-xs text-[#b0b3b8]">Cargando reseñas...</p>';
+            const listBox = document.getElementById('modal-reviews-list');
+            let reviews = JSON.parse(localStorage.getItem(`dti_reviews_${productId}`) || '[]');
 
-            let reviews = productReviewsCache[productId] || [];
             if (sb) {
-                const { data } = await sb.from('resenas_productos')
+                const { data, error } = await sb.from('resenas_productos')
                     .select('*')
                     .eq('producto_id', String(productId))
                     .order('creado_en', { ascending: false });
-                if (data) reviews = data;
+                if (!error && Array.isArray(data)) {
+                    reviews = data.map(r => ({
+                        author: r.autor_nombre,
+                        stars: Number(r.estrellas) || 5,
+                        comment: r.comentario,
+                        date: new Date(r.creado_en).toLocaleDateString('es-VE', { day: '2-digit', month: 'short' })
+                    }));
+                }
             }
 
             if (reviews.length === 0) {
                 document.getElementById('modal-prod-rating-avg').textContent = '5.0';
-                document.getElementById('modal-prod-reviews-count').textContent = '(Sé el primero en opinar)';
-                listEl.innerHTML = '<p class="text-xs text-[#b0b3b8] bg-[#18191a] p-3 rounded-xl border border-[#393a3b]">Aún no hay reseñas para este producto. ¡Deja tu calificación arriba!</p>';
+                document.getElementById('modal-prod-reviews-count').textContent = '(Sin reseñas aún)';
+                listBox.innerHTML = `<p class="text-xs text-[#b0b3b8]">Sé el primero en calificar y dejar tu reseña sobre este diseño.</p>`;
                 return;
             }
 
-            const avg = (reviews.reduce((sum, r) => sum + (Number(r.estrellas) || 5), 0) / reviews.length).toFixed(1);
+            const avg = (reviews.reduce((sum, r) => sum + r.stars, 0) / reviews.length).toFixed(1);
             document.getElementById('modal-prod-rating-avg').textContent = avg;
             document.getElementById('modal-prod-reviews-count').textContent = `(${reviews.length} reseña${reviews.length > 1 ? 's' : ''})`;
 
-            listEl.innerHTML = reviews.map(r => `
-                <div class="bg-[#18191a] p-3 rounded-xl border border-[#393a3b] space-y-1">
+            listBox.innerHTML = reviews.map(r => `
+                <div class="bg-[#18191a] p-2.5 rounded-xl border border-[#393a3b] space-y-1">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-white">${r.autor_nombre}</span>
-                        <span class="text-xs text-amber-400">${'★'.repeat(Number(r.estrellas) || 5)}</span>
+                        <span class="text-xs font-bold text-white">${r.author}</span>
+                        <span class="text-xs text-amber-400">${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)}</span>
                     </div>
-                    <p class="text-xs text-[#e4e6eb]">${r.comentario}</p>
+                    <p class="text-[11px] text-[#e4e6eb]">${r.comment}</p>
                 </div>
             `).join('');
         }
 
         async function submitProductReview() {
-            if (!currentSelectedProduct) return;
-            const input = document.getElementById('modal-review-comment');
-            const comment = input.value.trim();
-            if (!comment) return showToast('Escribe un comentario para publicar tu reseña');
+            if (!activeModalProduct) return;
+            const commentInput = document.getElementById('modal-review-comment');
+            const comment = commentInput.value.trim();
+            if (!comment) return showToast('Escribe un breve comentario para acompañar tu calificación');
 
-            const prodId = String(currentSelectedProduct.id);
-            const newRev = {
-                producto_id: prodId,
-                autor_id: currentUser.id,
-                autor_nombre: currentUser.nombre || 'Maker DTI',
-                estrellas: selectedReviewStars,
-                comentario: comment
+            const newReview = {
+                author: currentUser.nombre,
+                stars: selectedReviewStars,
+                comment,
+                date: 'Hoy'
             };
 
+            const localKey = `dti_reviews_${activeModalProduct.id}`;
+            const existing = JSON.parse(localStorage.getItem(localKey) || '[]');
+            existing.unshift(newReview);
+            localStorage.setItem(localKey, JSON.stringify(existing));
+
             if (sb) {
-                await sb.from('resenas_productos').insert(newRev);
+                await sb.from('resenas_productos').insert({
+                    producto_id: String(activeModalProduct.id),
+                    autor_id: currentUser.id,
+                    autor_nombre: currentUser.nombre,
+                    estrellas: selectedReviewStars,
+                    comentario: comment
+                });
             }
-            if (!productReviewsCache[prodId]) productReviewsCache[prodId] = [];
-            productReviewsCache[prodId].unshift(newRev);
 
-            input.value = '';
-            showToast('⭐ ¡Gracias por tu calificación y reseña!');
-            await loadProductReviews(prodId);
+            commentInput.value = '';
+            await loadProductReviews(activeModalProduct.id);
+            showToast('⭐ ¡Gracias! Tu calificación y reseña han sido publicadas.');
         }
 
-        // =========================================================
-        // 6. MAKERS LOCALES Y ESCROW PIN
-        // =========================================================
-        async function loadRealMakersFromSupabase() {
-            if (!sb) {
-                renderMakersList();
-                return;
-            }
-            const { data } = await sb.from('perfiles').select('*').eq('es_maker', true);
-            if (data) {
-                localMakers = data.map(m => ({
-                    id: m.id,
-                    name: m.nombre,
-                    city: m.ciudad || 'Venezuela',
-                    country: m.pais || 'VE',
-                    specialty: m.rol === 'admin' ? 'Taller Oficial DTI • Multi-Material' : 'Maker Verificado Local',
-                    rating: '5.0'
-                }));
-            }
-            renderMakersList();
-        }
-
-        function renderMakersList() {
-            const container = document.getElementById('makers-list-container');
-            if (!container) return;
-            const filter = document.getElementById('filter-maker-city')?.value || 'all';
-            const list = filter === 'all'
-                ? localMakers
-                : localMakers.filter(m => m.city.toLowerCase().includes(filter.toLowerCase()));
-
-            if (list.length === 0) {
-                container.innerHTML = `<p class="text-xs text-[#b0b3b8] p-3 bg-[#18191a] rounded-xl">No hay Makers activos registrados en esta ciudad todavía. ¡Activa el modo "Tengo Impresora 3D" en Mi Perfil para ser el primero!</p>`;
-                return;
-            }
-
-            container.innerHTML = list.map(m => `
-                <div class="bg-[#18191a] p-3.5 rounded-xl border border-[#393a3b] flex items-center justify-between gap-2">
-                    <div>
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-xs font-bold text-white">${m.name}</span>
-                            <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">★ ${m.rating}</span>
-                        </div>
-                        <p class="text-[11px] text-[#b0b3b8] mt-0.5">📍 ${m.city} • ${m.specialty}</p>
-                    </div>
-                    <button onclick="addToCart('Impresión Local con ${m.name.replace(/'/g, '')}', 15.00, 'Entrega Local Ciudad')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap">
-                        Solicitar Hoy
-                    </button>
-                </div>
-            `).join('');
-        }
-
-        async function verifyEscrowPin() {
-            const pin = document.getElementById('escrow-pin-input').value.trim();
-            if (pin.length !== 4) return showToast('Ingresa el PIN de 4 dígitos de tu pedido');
-            if (sb) {
-                const { data } = await sb.from('pedidos').select('*').eq('pin_entrega', pin).single();
-                if (!data) return showToast('❌ PIN no encontrado. Verifica el código en Mi Perfil.');
-                await sb.from('pedidos').update({ estado: 'entregado' }).eq('id', data.id);
-                showToast('✅ ¡Entrega confirmada! Fondos liberados al Maker.');
-                document.getElementById('escrow-pin-input').value = '';
-            }
-        }
-
-        async function toggleUserMakerStatus() {
-            const checked = document.getElementById('toggle-maker-status').checked;
-            currentUser.es_maker = checked;
-            if (sb && currentUser.id) {
-                await sb.from('perfiles').update({ es_maker: checked }).eq('id', currentUser.id);
-            }
-            await loadRealMakersFromSupabase();
-            showToast(checked ? '🖨️ ¡Modo Maker activado! Ya apareces en tu ciudad.' : 'Modo Maker desactivado.');
-        }
-
-        // =========================================================
-        // 7. PUBLICAR STL USUARIO Y COTIZADOR INSTANTÁNEO STL
-        // =========================================================
         async function publishUserSTL() {
             const title = document.getElementById('pub-stl-title').value.trim();
             const cat = document.getElementById('pub-stl-cat').value;
@@ -1851,19 +1832,19 @@
             const fileInput = document.getElementById('pub-stl-file');
             const imgInput = document.getElementById('pub-stl-image');
 
-            if (!title || isNaN(price) || price <= 0) return showToast('Completa el título y precio válido en USD');
+            if (!title || isNaN(price)) return showToast('Completa el nombre y precio de tu diseño STL');
 
             let fileUrl = '';
             if (fileInput?.files?.[0] && sb) {
                 const file = fileInput.files[0];
-                const path = `user_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+                const path = `stl_${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
                 const { data: up } = await sb.storage.from('archivos-stl').upload(path, file);
                 if (up) {
                     const { data: pub } = sb.storage.from('archivos-stl').getPublicUrl(path);
                     fileUrl = pub?.publicUrl || '';
                 }
             }
-            const imageUrl = imgInput?.files?.[0] ? await uploadImageToStorage(imgInput.files[0], 'stl_cover') : '';
+            const imageUrl = imgInput?.files?.[0] ? await uploadImageToStorage(imgInput.files[0], 'stl_covers') : '';
 
             if (sb) {
                 const { error } = await sb.from('productos').insert({
@@ -1876,19 +1857,10 @@
                     archivo_url: fileUrl || null,
                     imagen_url: imageUrl || null
                 });
-                if (error) return showToast('⚠️ Error al publicar STL: ' + error.message);
+                if (error) return showToast('⚠️ Error subiendo diseño: ' + error.message);
                 await loadProductsFromSupabase();
             } else {
-                stlProducts.unshift({
-                    id: 'stl-' + Date.now(),
-                    title,
-                    cat,
-                    usd: price,
-                    author: currentUser.nombre,
-                    city: currentUser.ciudad,
-                    url: fileUrl,
-                    imageUrl
-                });
+                stlProducts.unshift({ id: 'stl-' + Date.now(), title, cat, usd: price, author: currentUser.nombre, url: fileUrl, imageUrl });
                 renderCatalogGrid();
             }
 
@@ -1896,65 +1868,144 @@
             document.getElementById('pub-stl-price').value = '';
             if (fileInput) fileInput.value = '';
             if (imgInput) imgInput.value = '';
-            showToast('🎉 ¡Tu diseño STL ya está publicado en la Tienda!');
+            showToast('🎉 ¡Tu archivo STL ya está publicado con su imagen en la Tienda!');
             switchView('catalog');
         }
 
-        let currentStlBaseGrams = 45;
+        // =========================================================
+        // 7. RED DE MAKERS LOCALES Y ESCROW PIN
+        // =========================================================
+        async function loadRealMakersFromSupabase() {
+            if (!sb) {
+                localMakers = [{ id: 'admin', name: 'Admin DTI Taller', city: 'Maracay, Aragua', pais: 'VE' }];
+                renderMakersList();
+                return;
+            }
+            const { data } = await sb.from('perfiles').select('*').eq('es_maker', true);
+            localMakers = (data || []).map(m => ({
+                id: m.id,
+                name: m.nombre,
+                city: m.ciudad || 'Venezuela',
+                pais: m.pais || 'VE'
+            }));
+            renderMakersList();
+        }
+
+        function renderMakersList() {
+            const container = document.getElementById('makers-list-container');
+            if (!container) return;
+            const filter = document.getElementById('filter-maker-city')?.value || 'all';
+            const filtered = filter === 'all' ? localMakers : localMakers.filter(m => m.city.toLowerCase().includes(filter.toLowerCase()));
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<p class="text-xs text-[#b0b3b8] py-4 text-center">No hay Makers registrados en esta ciudad aún. ¡Activa el modo Maker en Mi Perfil para ser el primero!</p>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(m => `
+                <div class="bg-[#18191a] p-3.5 rounded-xl border border-[#393a3b] flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs">
+                            ${(m.name || 'MK').substring(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-white flex items-center gap-1.5">${m.name} <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[9px]">Verificado</span></p>
+                            <p class="text-[11px] text-[#b0b3b8]">${m.pais === 'CO' ? '🇨🇴' : '🇻🇪'} ${m.city} • Entrega local disponible</p>
+                        </div>
+                    </div>
+                    <button onclick="addToCart('Impresión Local con ${m.name.replace(/'/g, "\\'")}', 15.00, '${m.city}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                        Encargar Pieza
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        async function verifyEscrowPin() {
+            const pin = document.getElementById('escrow-pin-input').value.trim();
+            if (pin.length !== 4) return showToast('Ingresa el PIN de 4 dígitos de tu pedido');
+            if (!sb) return showToast('✅ Entrega confirmada con PIN ' + pin);
+
+            const { data } = await sb.from('pedidos').select('*').eq('pin_entrega', pin).single();
+            if (!data) return showToast('⚠️ PIN no encontrado en tus pedidos activos');
+
+            await sb.from('pedidos').update({ estado: 'entregado' }).eq('id', data.id);
+            document.getElementById('escrow-pin-input').value = '';
+            showToast('✅ ¡Entrega verificada! Fondos liberados al Maker.');
+            loadUserOrdersAndDownloads();
+        }
+
+        // =========================================================
+        // 8. COTIZADOR REAL DE ARCHIVOS .STL (THREE.JS STLLOADER)
+        // =========================================================
+        let quotedEstimatedGrams = 45;
+
         function analyzeSTLFile(event) {
             const file = event.target.files?.[0];
             if (!file) return;
-            document.getElementById('quoter-filename').textContent = `Archivo cargado: ${file.name}`;
+            document.getElementById('quoter-filename').textContent = file.name;
 
             const reader = new FileReader();
-            reader.onload = function (e) {
+            reader.onload = function(e) {
                 try {
                     if (window.THREE && THREE.STLLoader) {
                         const loader = new THREE.STLLoader();
-                        const geom = loader.parse(e.target.result);
-                        geom.computeBoundingBox();
-                        const box = geom.boundingBox;
-                        const dx = (box.max.x - box.min.x).toFixed(1);
-                        const dy = (box.max.y - box.min.y).toFixed(1);
-                        const dz = (box.max.z - box.min.z).toFixed(1);
-                        const dimLbl = document.getElementById('quoter-dimensions-label');
-                        dimLbl.textContent = `Dimensiones reales: ${dx} x ${dy} x ${dz} mm`;
-                        dimLbl.classList.remove('hidden');
+                        const geometry = loader.parse(e.target.result);
+                        geometry.computeBoundingBox();
+                        const box = geometry.boundingBox;
+                        const dx = Math.abs(box.max.x - box.min.x);
+                        const dy = Math.abs(box.max.y - box.min.y);
+                        const dz = Math.abs(box.max.z - box.min.z);
+
+                        const dimsEl = document.getElementById('quoter-dimensions-label');
+                        dimsEl.textContent = `Dimensiones reales: ${dx.toFixed(1)} × ${dy.toFixed(1)} × ${dz.toFixed(1)} mm`;
+                        dimsEl.classList.remove('hidden');
+
+                        const volCm3 = (dx * dy * dz) / 1000 * 0.35;
+                        quotedEstimatedGrams = Math.max(8, Math.round(volCm3 * 1.24));
+                        recalculateSTLQuote();
                     }
-                } catch (err) {}
-                currentStlBaseGrams = Math.max(15, Math.min(450, Math.round(file.size / 18000)));
-                recalculateSTLQuote();
+                } catch (err) {
+                    quotedEstimatedGrams = Math.max(15, Math.round(file.size / 15000));
+                    recalculateSTLQuote();
+                }
             };
             reader.readAsArrayBuffer(file);
         }
 
         function recalculateSTLQuote() {
-            const matRate = parseFloat(document.getElementById('quoter-material').value) || 0.16;
-            const infillMult = parseFloat(document.getElementById('quoter-infill').value) || 1;
-            const grams = Math.round(currentStlBaseGrams * infillMult);
-            const mins = Math.round(grams * 3.2);
+            const matRate = parseFloat(document.getElementById('quoter-material')?.value) || 0.16;
+            const infillMult = parseFloat(document.getElementById('quoter-infill')?.value) || 1;
+            const finalGrams = Math.round(quotedEstimatedGrams * infillMult);
+            const totalUsd = Math.max(3.50, finalGrams * matRate);
+            const mins = Math.round(finalGrams * 3.5);
             const hrs = Math.floor(mins / 60);
-            const remMins = mins % 60;
-            const usdTotal = Math.max(3.50, grams * matRate);
+            const remM = mins % 60;
 
-            document.getElementById('quote-grams').textContent = `${grams} g`;
-            document.getElementById('quote-hours').textContent = `${hrs}h ${remMins}m`;
-            document.getElementById('quote-total').textContent = formatPrice(usdTotal);
+            if (document.getElementById('quote-grams')) document.getElementById('quote-grams').textContent = `${finalGrams} g`;
+            if (document.getElementById('quote-hours')) document.getElementById('quote-hours').textContent = `${hrs}h ${remM}m`;
+            if (document.getElementById('quote-total')) document.getElementById('quote-total').textContent = formatPrice(totalUsd);
         }
 
         function orderQuotedSTL() {
-            const fname = document.getElementById('quoter-filename').textContent.replace('Archivo cargado: ', '');
-            const matRate = parseFloat(document.getElementById('quoter-material').value) || 0.16;
-            const infillMult = parseFloat(document.getElementById('quoter-infill').value) || 1;
-            const grams = Math.round(currentStlBaseGrams * infillMult);
-            const usdTotal = Math.max(3.50, grams * matRate);
-            addToCart(`Impresión STL: ${fname} (${grams}g)`, usdTotal, 'Cotización STL');
+            const fname = document.getElementById('quoter-filename').textContent;
+            const matRate = parseFloat(document.getElementById('quoter-material')?.value) || 0.16;
+            const infillMult = parseFloat(document.getElementById('quoter-infill')?.value) || 1;
+            const finalGrams = Math.round(quotedEstimatedGrams * infillMult);
+            const totalUsd = Number(Math.max(3.50, finalGrams * matRate).toFixed(2));
+            addToCart(`Impresión STL: ${fname}`, totalUsd, `${finalGrams}g estimados`);
         }
 
         // =========================================================
-        // 8. ESTUDIO IA 3D (THREE.JS), LITOFANÍAS Y LLAVEROS (.STL)
+        // 9. ESTUDIO IA 3D HÍBRIDO (IMAGEN/LOGO GRATIS 0 TOKENS + GEMINI CAD), LITOFANÍAS Y ESTUDIO LLAVEROS 3D
         // =========================================================
         let threeScene, threeCamera, threeRenderer, threeMesh, isThreeInit = false;
+        let studioCurrentMode = 'text';
+        let studioUploadedImageDataUrl = '';
+        let lithoUploadedImageDataUrl = '';
+
+        let kcScene, kcCamera, kcRenderer, kcMesh, isKcInit = false;
+        let keychainCurrentStyle = 'logo';
+        let keychainLogoDataUrl = '';
 
         function initThreeStudioViewer() {
             const container = document.getElementById('threejs-canvas-container');
@@ -1963,42 +2014,61 @@
 
             threeScene = new THREE.Scene();
             threeCamera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
-            threeCamera.position.set(0, 1.5, 4);
+            threeCamera.position.set(0, 1.8, 4.2);
+            threeCamera.lookAt(0, 0, 0);
 
             threeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
             threeRenderer.setSize(container.clientWidth, container.clientHeight);
             container.appendChild(threeRenderer.domElement);
 
-            const light1 = new THREE.DirectionalLight(0xffffff, 1.1);
+            const light1 = new THREE.DirectionalLight(0xffffff, 1.2);
             light1.position.set(3, 5, 4);
             threeScene.add(light1);
-            threeScene.add(new THREE.AmbientLight(0x60a5fa, 0.6));
+            const light2 = new THREE.DirectionalLight(0x38bdf8, 0.5);
+            light2.position.set(-3, -2, -4);
+            threeScene.add(light2);
+            threeScene.add(new THREE.AmbientLight(0x94a3b8, 0.6));
 
             buildStudioMesh('helm');
 
-            let isDragging = false, prevX = 0;
-            container.addEventListener('mousedown', e => { isDragging = true; prevX = e.clientX; });
+            let isDragging = false, prevX = 0, prevY = 0;
+            container.addEventListener('mousedown', e => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
             window.addEventListener('mouseup', () => { isDragging = false; });
             container.addEventListener('mousemove', e => {
                 if (isDragging && threeMesh) {
                     threeMesh.rotation.y += (e.clientX - prevX) * 0.015;
+                    threeMesh.rotation.x += (e.clientY - prevY) * 0.015;
                     prevX = e.clientX;
+                    prevY = e.clientY;
                 }
             });
 
             function animate() {
                 requestAnimationFrame(animate);
-                if (threeMesh && !isDragging) threeMesh.rotation.y += 0.008;
+                if (threeMesh && !isDragging) threeMesh.rotation.y += 0.006;
                 threeRenderer.render(threeScene, threeCamera);
             }
             animate();
         }
 
         function setStudioMode(mode) {
+            studioCurrentMode = mode;
             document.getElementById('studio-text-box').classList.toggle('hidden', mode !== 'text');
             document.getElementById('studio-image-box').classList.toggle('hidden', mode !== 'image');
             document.getElementById('studio-tab-text').className = mode === 'text' ? 'py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white' : 'py-2 rounded-lg text-xs font-bold text-[#b0b3b8]';
             document.getElementById('studio-tab-image').className = mode === 'image' ? 'py-2 rounded-lg text-xs font-bold bg-[#1877f2] text-white' : 'py-2 rounded-lg text-xs font-bold text-[#b0b3b8]';
+        }
+
+        function handleStudioImagePreview(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                studioUploadedImageDataUrl = e.target.result;
+                build3DMeshFromImageDataUrl(studioUploadedImageDataUrl);
+                showToast('🖼️ Malla 3D generada gratis (0 Tokens). Ya puedes descargar el .STL');
+            };
+            reader.readAsDataURL(file);
         }
 
         function buildStudioMesh(type) {
@@ -2014,29 +2084,169 @@
             threeScene.add(threeMesh);
         }
 
+        function buildParametricBlueprintMesh(blueprint) {
+            if (!threeScene) return;
+            if (threeMesh) threeScene.remove(threeMesh);
+
+            const group = new THREE.Group();
+            const colorHex = blueprint?.color || '#22d3ee';
+            const mat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.3, roughness: 0.3 });
+            const partes = Array.isArray(blueprint?.partes) && blueprint.partes.length > 0
+                ? blueprint.partes
+                : [{ tipo: 'cylinder', x: 0, y: 0, z: 0, sx: 1.2, sy: 0.3, sz: 1.2 }];
+
+            partes.forEach(p => {
+                let geom;
+                const sx = Number(p.sx) || 1;
+                const sy = Number(p.sy) || 1;
+                const sz = Number(p.sz) || 1;
+
+                if (p.tipo === 'cylinder') geom = new THREE.CylinderGeometry(sx * 0.5, sx * 0.5, sy, 28);
+                else if (p.tipo === 'sphere') geom = new THREE.SphereGeometry(sx * 0.5, 24, 24);
+                else if (p.tipo === 'torus') geom = new THREE.TorusGeometry(sx * 0.5, (sz || 0.2) * 0.3, 16, 32);
+                else if (p.tipo === 'cone') geom = new THREE.ConeGeometry(sx * 0.5, sy, 24);
+                else geom = new THREE.BoxGeometry(sx, sy, sz);
+
+                const m = new THREE.Mesh(geom, mat);
+                m.position.set(Number(p.x) || 0, Number(p.y) || 0, Number(p.z) || 0);
+                group.add(m);
+            });
+
+            threeMesh = group;
+            threeScene.add(threeMesh);
+        }
+
+        function build3DMeshFromImageDataUrl(dataUrl) {
+            initThreeStudioViewer();
+            if (!threeScene || !dataUrl) return Promise.resolve();
+
+            const style = document.getElementById('studio-image-style')?.value || 'extrude';
+            const depthMm = parseFloat(document.getElementById('studio-image-depth')?.value) || 4.5;
+
+            return new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => {
+                    const size = 104;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, size, size);
+
+                    const scale = Math.min((size - 8) / img.width, (size - 8) / img.height);
+                    const w = img.width * scale;
+                    const h = img.height * scale;
+                    ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+
+                    const imgData = ctx.getImageData(0, 0, size, size).data;
+                    const geom = new THREE.BoxGeometry(2.35, 2.35, 0.22, size - 1, size - 1, 1);
+                    const pos = geom.attributes.position;
+                    const maxH = Math.min(0.85, Math.max(0.1, (depthMm / 10) * 0.8));
+
+                    for (let i = 0; i < pos.count; i++) {
+                        if (pos.getZ(i) > 0) {
+                            const x = pos.getX(i);
+                            const y = pos.getY(i);
+                            const u = Math.min(size - 1, Math.max(0, Math.round(((x + 1.175) / 2.35) * (size - 1))));
+                            const v = Math.min(size - 1, Math.max(0, Math.round(((1.175 - y) / 2.35) * (size - 1))));
+                            const idx = (v * size + u) * 4;
+                            const lum = (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2]) / 255;
+                            const darkness = 1 - lum;
+                            const zOffset = style === 'extrude'
+                                ? (darkness > 0.25 ? maxH : 0.03)
+                                : (darkness * maxH);
+                            pos.setZ(i, 0.11 + zOffset);
+                        }
+                    }
+                    geom.computeVertexNormals();
+
+                    if (threeMesh) threeScene.remove(threeMesh);
+                    const mat = new THREE.MeshStandardMaterial({
+                        color: 0x22d3ee,
+                        metalness: 0.25,
+                        roughness: 0.3
+                    });
+                    threeMesh = new THREE.Mesh(geom, mat);
+                    threeMesh.rotation.x = -0.35;
+                    threeScene.add(threeMesh);
+
+                    const badge = document.getElementById('studio-engine-badge');
+                    if (badge) badge.textContent = `Malla 3D Real (${size}x${size} px • 0 Tokens) • Lista para .STL`;
+                    resolve(threeMesh);
+                };
+                img.src = dataUrl;
+            });
+        }
+
         async function generateReal3DPreview(type) {
             initThreeStudioViewer();
-            if (type === 'custom') {
-                if ((Number(currentUser.dti_coins) || 0) < 15) {
-                    showToast('⚠️ Necesitas al menos 15 DTI-Coins. Recarga en la tienda.');
-                    switchView('coins');
-                    return;
+            const badge = document.getElementById('studio-engine-badge');
+
+            if (type !== 'custom') {
+                buildStudioMesh(type);
+                if (badge) badge.textContent = 'Preset 3D Listo • Exportable a .STL';
+                return;
+            }
+
+            if (studioCurrentMode === 'image') {
+                if (!studioUploadedImageDataUrl) {
+                    return showToast('Sube primero una imagen o logo PNG/JPG');
                 }
+                await build3DMeshFromImageDataUrl(studioUploadedImageDataUrl);
+                showToast('✨ ¡Malla 3D generada gratis (0 Tokens)! Descarga tu .STL');
+                return;
+            }
+
+            if ((Number(currentUser.dti_coins) || 0) < 15) {
+                showToast('⚠️ Necesitas al menos 15 DTI-Coins para Texto a 3D IA.');
+                switchView('coins');
+                return;
+            }
+
+            const prompt = document.getElementById('ai-3d-prompt').value.trim();
+            if (!prompt) {
+                return showToast('Describe primero el objeto 3D que deseas crear');
+            }
+
+            const btn = document.getElementById('btn-generate-studio-3d');
+            if (btn) { btn.disabled = true; btn.textContent = 'Generando malla 3D con IA...'; }
+
+            try {
+                const res = await fetch('/api/generate-3d', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        mode: 'text',
+                        prompt,
+                        customGeminiKey: globalRates.gemini_key
+                    })
+                });
+                const data = await res.json();
+                if (data.blueprint) {
+                    buildParametricBlueprintMesh(data.blueprint);
+                    if (badge) badge.textContent = `Motor Híbrido Gemini CAD: ${data.blueprint.nombre || 'Modelo 3D'}`;
+                } else {
+                    buildStudioMesh('helm');
+                }
+
                 currentUser.dti_coins -= 15;
                 updateUserUI();
                 if (sb && currentUser.id) {
                     await sb.from('perfiles').update({ dti_coins: currentUser.dti_coins }).eq('id', currentUser.id);
                 }
-                showToast('✨ Modelo 3D generado (-15 DTI-Coins)');
+                showToast('✨ ¡Modelo 3D generado (-15 Coins)! Pulsa "Descargar .STL Real"');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Generar Modelo 3D Real (Imagen Gratis / Texto IA)'; }
             }
-            buildStudioMesh(type);
         }
 
         function downloadGeneratedSTL() {
             if (!threeMesh || !THREE.STLExporter) return showToast('Genera primero un modelo 3D');
             const exporter = new THREE.STLExporter();
             const stlString = exporter.parse(threeMesh);
-            triggerSTLDownload(stlString, 'modelo_ia_dtistore3d.stl');
+            triggerSTLDownload(stlString, 'modelo_3d_dtistore3d.stl');
+            showToast('📥 Archivo .STL real descargado');
         }
 
         function previewLithophane(event) {
@@ -2044,6 +2254,7 @@
             if (!file) return;
             const reader = new FileReader();
             reader.onload = e => {
+                lithoUploadedImageDataUrl = e.target.result;
                 const img = document.getElementById('litho-preview-img');
                 img.src = e.target.result;
                 img.classList.remove('hidden');
@@ -2053,19 +2264,49 @@
         }
 
         function updateLithoPrice() {
-            const val = parseFloat(document.getElementById('litho-shape').value) || 16;
+            const val = parseFloat(document.getElementById('litho-shape')?.value) || 16;
             const tag = document.getElementById('litho-price-tag');
-            tag.setAttribute('data-usd', val.toFixed(2));
-            tag.textContent = formatPrice(val);
+            if (tag) {
+                tag.setAttribute('data-usd', val.toFixed(2));
+                tag.textContent = formatPrice(val);
+            }
         }
 
         function exportRealLithophaneSTL() {
             if (!window.THREE || !THREE.STLExporter) return;
-            const geom = new THREE.BoxGeometry(100, 100, 3.2, 24, 24, 1);
-            const mesh = new THREE.Mesh(geom);
-            const exporter = new THREE.STLExporter();
-            triggerSTLDownload(exporter.parse(mesh), 'litofania_dtistore3d.stl');
-            showToast('📥 Archivo .STL de Litofanía descargado');
+            if (!lithoUploadedImageDataUrl) {
+                const geom = new THREE.BoxGeometry(100, 100, 3.2, 24, 24, 1);
+                const exporter = new THREE.STLExporter();
+                triggerSTLDownload(exporter.parse(new THREE.Mesh(geom)), 'litofania_base_dtistore3d.stl');
+                return showToast('📥 Litofanía base descargada (sube una foto para relieve real)');
+            }
+
+            const img = new Image();
+            img.onload = () => {
+                const res = 110;
+                const canvas = document.createElement('canvas');
+                canvas.width = res;
+                canvas.height = res;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, res, res);
+                const data = ctx.getImageData(0, 0, res, res).data;
+
+                const geom = new THREE.PlaneGeometry(100, 100, res - 1, res - 1);
+                const pos = geom.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const px = i % res;
+                    const py = Math.floor(i / res);
+                    const idx = (py * res + px) * 4;
+                    const lum = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+                    const thicknessMm = 0.8 + (1 - lum) * 2.4;
+                    pos.setZ(i, thicknessMm);
+                }
+                geom.computeVertexNormals();
+                const exporter = new THREE.STLExporter();
+                triggerSTLDownload(exporter.parse(new THREE.Mesh(geom)), 'litofania_foto_real_dtistore3d.stl');
+                showToast('📥 ¡Litofanía .STL con relieve real de tu foto descargada!');
+            };
+            img.src = lithoUploadedImageDataUrl;
         }
 
         function orderLithophane() {
@@ -2075,35 +2316,193 @@
             addToCart(`Litofanía 3D: ${label}`, usd, 'PLA Blanco Litofanía');
         }
 
+        // =========================================================
+        // ESTUDIO MODERNO DE LLAVEROS 3D (VISOR WEBGL + LOGO + PLACA + QR)
+        // =========================================================
+        function initKeychain3DViewer() {
+            const container = document.getElementById('keychain-3d-viewer');
+            if (!container || isKcInit || !window.THREE) return;
+            isKcInit = true;
+
+            kcScene = new THREE.Scene();
+            kcCamera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 1000);
+            kcCamera.position.set(0, -1.6, 5.2);
+            kcCamera.lookAt(0, 0, 0);
+
+            kcRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            kcRenderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(kcRenderer.domElement);
+
+            const l1 = new THREE.DirectionalLight(0xffffff, 1.3);
+            l1.position.set(3, 4, 6);
+            kcScene.add(l1);
+            kcScene.add(new THREE.AmbientLight(0x94a3b8, 0.7));
+
+            rebuildKeychain3DModel();
+
+            let dragging = false, px = 0, py = 0;
+            container.addEventListener('mousedown', e => { dragging = true; px = e.clientX; py = e.clientY; });
+            window.addEventListener('mouseup', () => { dragging = false; });
+            container.addEventListener('mousemove', e => {
+                if (dragging && kcMesh) {
+                    kcMesh.rotation.z += (e.clientX - px) * 0.015;
+                    kcMesh.rotation.x += (e.clientY - py) * 0.015;
+                    px = e.clientX;
+                    py = e.clientY;
+                }
+            });
+
+            function loop() {
+                requestAnimationFrame(loop);
+                if (kcMesh && !dragging) kcMesh.rotation.z = Math.sin(Date.now() * 0.0015) * 0.35;
+                kcRenderer.render(kcScene, kcCamera);
+            }
+            loop();
+        }
+
+        function setKeychainStyle(style) {
+            keychainCurrentStyle = style;
+            ['logo', 'plate', 'qr'].forEach(s => {
+                const btn = document.getElementById(`kc-tab-${s}`);
+                if (btn) btn.className = s === style ? 'py-2 rounded-lg bg-cyan-600 text-white transition' : 'py-2 rounded-lg text-[#b0b3b8] hover:text-white transition';
+            });
+            document.getElementById('kc-input-logo-wrap').classList.toggle('hidden', style !== 'logo');
+            document.getElementById('kc-input-text-wrap').classList.toggle('hidden', style !== 'plate');
+            document.getElementById('kc-input-qr-wrap').classList.toggle('hidden', style !== 'qr');
+            updateKeychainPreview();
+        }
+
+        function handleKeychainLogoUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                keychainLogoDataUrl = e.target.result;
+                rebuildKeychain3DModel();
+                showToast('🔑 Logo cargado y extruido en el visor 3D');
+            };
+            reader.readAsDataURL(file);
+        }
+
         function updateKeychainPreview() {
-            const txt = document.getElementById('keychain-text').value || 'DTI 3D';
-            const colors = document.getElementById('keychain-colors').value;
-            const qty = parseInt(document.getElementById('keychain-qty').value) || 1;
+            const qty = parseInt(document.getElementById('keychain-qty')?.value) || 1;
             const unitMap = { 1: 3.50, 12: 2.20, 50: 1.45 };
             const total = (unitMap[qty] || 3.50) * qty;
 
-            document.getElementById('keychain-visual-text').textContent = txt.toUpperCase();
-            document.getElementById('keychain-summary-label').textContent = `${colors} • ${qty} ud(s)`;
             const priceEl = document.getElementById('keychain-total-price');
-            priceEl.setAttribute('data-usd', total.toFixed(2));
-            priceEl.textContent = formatPrice(total);
+            if (priceEl) {
+                priceEl.setAttribute('data-usd', total.toFixed(2));
+                priceEl.textContent = formatPrice(total);
+            }
+            const lbl = document.getElementById('keychain-summary-label');
+            if (lbl) lbl.textContent = `Vista 3D Bicolor • ${qty} ud(s) + Argolla Metálica`;
+            rebuildKeychain3DModel();
+        }
+
+        function rebuildKeychain3DModel() {
+            if (!kcScene || !window.THREE) return;
+            if (kcMesh) kcScene.remove(kcMesh);
+
+            const colorPair = (document.getElementById('keychain-colors')?.value || '#111827|#ffffff').split('|');
+            const baseMat = new THREE.MeshStandardMaterial({ color: colorPair[0], roughness: 0.4 });
+            const topMat = new THREE.MeshStandardMaterial({ color: colorPair[1], roughness: 0.25, metalness: 0.2 });
+
+            const group = new THREE.Group();
+
+            const res = 76;
+            const canvas = document.createElement('canvas');
+            canvas.width = res;
+            canvas.height = res;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, res, res);
+
+            const drawAndBuild = () => {
+                const imgData = ctx.getImageData(0, 0, res, res).data;
+                const isPlate = keychainCurrentStyle === 'plate';
+                const wMm = isPlate ? 3.4 : 2.5;
+                const hMm = isPlate ? 1.45 : 2.5;
+
+                const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(wMm, hMm, 0.16), baseMat);
+                group.add(baseMesh);
+
+                const topGeom = new THREE.BoxGeometry(wMm * 0.92, hMm * 0.88, 0.12, res - 1, res - 1, 1);
+                const pos = topGeom.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    if (pos.getZ(i) > 0) {
+                        const u = Math.min(res - 1, Math.max(0, Math.round(((pos.getX(i) + (wMm * 0.46)) / (wMm * 0.92)) * (res - 1))));
+                        const v = Math.min(res - 1, Math.max(0, Math.round((((hMm * 0.44) - pos.getY(i)) / (hMm * 0.88)) * (res - 1))));
+                        const idx = (v * res + u) * 4;
+                        const lum = (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2]) / 255;
+                        pos.setZ(i, lum < 0.6 ? 0.14 : -0.02);
+                    }
+                }
+                topGeom.computeVertexNormals();
+                const topMesh = new THREE.Mesh(topGeom, topMat);
+                topMesh.position.z = 0.06;
+                group.add(topMesh);
+
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 12, 24), baseMat);
+                ring.position.set(isPlate ? -(wMm / 2 + 0.16) : 0, isPlate ? 0 : (hMm / 2 + 0.16), 0);
+                group.add(ring);
+
+                kcMesh = group;
+                kcScene.add(kcMesh);
+            };
+
+            if (keychainCurrentStyle === 'logo' && keychainLogoDataUrl) {
+                const img = new Image();
+                img.onload = () => {
+                    const s = Math.min((res - 8) / img.width, (res - 8) / img.height);
+                    ctx.drawImage(img, (res - img.width * s) / 2, (res - img.height * s) / 2, img.width * s, img.height * s);
+                    drawAndBuild();
+                };
+                img.src = keychainLogoDataUrl;
+            } else if (keychainCurrentStyle === 'qr') {
+                const url = document.getElementById('keychain-qr-url')?.value || 'DTI';
+                ctx.fillStyle = '#000000';
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(6, 6, res - 12, res - 12);
+                const cell = 5;
+                for (let y = 12; y < res - 14; y += cell) {
+                    for (let x = 12; x < res - 14; x += cell) {
+                        const code = (url.charCodeAt((x + y) % url.length) + x * 3 + y * 7) % 5;
+                        if (code < 2 || (x < 24 && y < 24) || (x > res - 26 && y < 24) || (x < 24 && y > res - 26)) {
+                            ctx.fillRect(x, y, cell - 1, cell - 1);
+                        }
+                    }
+                }
+                drawAndBuild();
+            } else {
+                const txt = (document.getElementById('keychain-text')?.value || 'DTI 3D').toUpperCase();
+                ctx.fillStyle = '#000000';
+                ctx.font = 'bold 16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(txt, res / 2, res / 2);
+                drawAndBuild();
+            }
         }
 
         function exportRealKeychainSTL() {
-            if (!window.THREE || !THREE.STLExporter) return;
-            const geom = new THREE.BoxGeometry(65, 22, 3.5);
-            const mesh = new THREE.Mesh(geom);
+            initKeychain3DViewer();
+            if (!kcMesh || !THREE.STLExporter) return showToast('Cargando visor 3D...');
             const exporter = new THREE.STLExporter();
-            triggerSTLDownload(exporter.parse(mesh), 'llavero_dtistore3d.stl');
-            showToast('📥 Archivo .STL de Llavero descargado');
+            const clone = kcMesh.clone();
+            clone.scale.set(20, 20, 20);
+            triggerSTLDownload(exporter.parse(clone), `llavero_${keychainCurrentStyle}_dtistore3d.stl`);
+            showToast('📥 ¡Llavero .STL real descargado listo para laminar!');
         }
 
         function orderCustomKeychain() {
-            const txt = document.getElementById('keychain-text').value || 'DTI 3D';
+            const labelInfo = keychainCurrentStyle === 'qr'
+                ? `QR (${document.getElementById('keychain-qr-url')?.value || 'Enlace'})`
+                : (keychainCurrentStyle === 'logo' ? 'Logo Personalizado' : (document.getElementById('keychain-text')?.value || 'DTI 3D'));
             const qty = parseInt(document.getElementById('keychain-qty').value) || 1;
             const unitMap = { 1: 3.50, 12: 2.20, 50: 1.45 };
             const total = (unitMap[qty] || 3.50) * qty;
-            addToCart(`Llaveros 3D "${txt}" (${qty} uds)`, total, 'PLA+ Bicolor');
+            addToCart(`Llaveros 3D ${labelInfo} (${qty} uds)`, total, 'PLA+ Bicolor');
         }
 
         function triggerSTLDownload(content, filename) {
@@ -2115,7 +2514,7 @@
         }
 
         // =========================================================
-        // 9. CARRITO, CHECKOUT, APROBACIÓN ADMIN Y DESCARGAS STL
+        // 10. CARRITO, CHECKOUT, APROBACIÓN ADMIN Y DESCARGAS STL
         // =========================================================
         function addToCart(title, usd, detail = '', downloadUrl = '') {
             cartItems.push({ title, usd: Number(usd), detail, downloadUrl });
@@ -2247,7 +2646,7 @@
         }
 
         // =========================================================
-        // 10. DOCTOR & ASESOR MAESTRO 3D IA (UNIFICADO CON GEMINI)
+        // 11. DOCTOR & ASESOR MAESTRO 3D IA (UNIFICADO CON GEMINI)
         // =========================================================
         let aiChatHistory = [];
 
@@ -2323,7 +2722,7 @@
         }
 
         // =========================================================
-        // 11. PANEL PRIVADO ADMIN ("MI TALLER"): GRANJA, NOTAS, EDICIÓN Y PEDIDOS
+        // 12. PANEL PRIVADO ADMIN ("MI TALLER"): GRANJA, NOTAS, EDICIÓN Y PEDIDOS
         // =========================================================
         function renderWorkshopPrinters() {
             const grid = document.getElementById('workshop-printers-grid');
@@ -2465,7 +2864,6 @@
             showToast('✅ Tasas oficiales publicadas en vivo para todos los usuarios');
         }
 
-        // GESTIÓN ADMIN DE PRODUCTOS (CREAR, EDITAR E IMÁGENES EN TODAS LAS ÁREAS)
         async function adminAddAutoMotoItem() {
             const title = document.getElementById('admin-am-title').value.trim();
             const mat = document.getElementById('admin-am-mat').value.trim() || 'PETG Reforzado';
@@ -2791,7 +3189,7 @@
         }
 
         // =========================================================
-        // 12. UTILIDAD TOAST E INICIALIZACIÓN DE LA APLICACIÓN
+        // 13. UTILIDAD TOAST E INICIALIZACIÓN DE LA APLICACIÓN
         // =========================================================
         function showToast(msg) {
             const box = document.getElementById('toast-box');
