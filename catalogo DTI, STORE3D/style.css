@@ -1,0 +1,43 @@
+/* ============================================================================
+DTI.STORE3D - ESTILOS PERSONALIZADOS
+============================================================================ */
+::-webkit-scrollbar {
+width: 8px;
+height: 8px;
+}
+
+::-webkit-scrollbar-track {
+background: #0F1115;
+}
+
+::-webkit-scrollbar-thumb {
+background: #2A303C;
+border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+background: #00D2FF;
+}
+
+.glass-header {
+background: rgba(15, 17, 21, 0.85);
+backdrop-filter: blur(12px);
+-webkit-backdrop-filter: blur(12px);
+}
+
+.glow-cyan {
+box-shadow: 0 0 25px rgba(0, 210, 255, 0.18);
+}
+
+.glow-yellow {
+box-shadow: 0 0 20px rgba(255, 208, 0, 0.25);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+display: none;
+}
+
+.no-scrollbar {
+-ms-overflow-style: none;
+scrollbar-width: none;
+}
