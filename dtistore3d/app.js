@@ -642,22 +642,22 @@ async function handleAIChatSubmit(e) {
     box.scrollTop = box.scrollHeight;
 
     appState.chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+    if (appState.chatHistory.length > 8) {
+        appState.chatHistory = appState.chatHistory.slice(-8);
+    }
 
     const activeRate = getActiveRate();
-    const catalogSummary = appState.products.slice(0, 15).map(p => `- ${p.name} ($${p.price_usd} USD / ${formatVES(p.price_usd)} Bs., ${p.delivery_time})`).join('\n');
-    const colorSummary = appState.colors.map(c => c.name).join(', ');
+    const catalogSummary = appState.products.slice(0, 10).map(p => `- ${p.name} ($${p.price_usd} / ${formatVES(p.price_usd)} Bs., ${p.delivery_time})`).join('\n');
+    const colorSummary = appState.colors.slice(0, 12).map(c => c.name).join(', ');
 
-    const systemPrompt = `Eres el asesor de ventas experto y persuasivo de DTI.STORE3D en Venezuela.
+    const systemPrompt = `Eres el asesor de ventas experto de DTI.STORE3D en Venezuela.
 Tasa activa: ${activeRate.name} = ${activeRate.value} Bs/USD.
 Colores en stock: ${colorSummary || 'Varios colores PLA+/PETG'}.
-Catálogo actual:\n${catalogSummary || 'Piezas personalizadas bajo pedido'}.
+Catálogo:\n${catalogSummary || 'Piezas personalizadas bajo pedido'}.
 Reglas:
-1. Sé cercano, inteligente y persuasivo.
-2. Si el cliente pregunta por un precio de algo personalizado, da siempre un **estimado aproximado en USD y Bs.** considerando tiempos y cortes de luz en Venezuela.
-3. Cierra siempre invitando al cliente a confirmar el precio exacto por WhatsApp.`;
-
-    try {
-        const res = await fetch('/api/chat', {
+1. Responde breve, directo y persuasivo (máximo 1 corto párrafo o lista corta).
+2. Si preguntan por precio personalizado, da un estimado en USD y Bs. considerando tiempos y cortes de luz en Venezuela.
+3. Cierra invitando a confirmar por WhatsApp.`;
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
