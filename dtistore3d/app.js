@@ -33,7 +33,8 @@ const appState = {
     uploadedFilesTemp: [],
     rates: [],
     colorStock: [],
-    products: []
+    products: [],
+    sales: []
 };
 
 // ----------------------------------------------------------------------------
@@ -425,7 +426,7 @@ async function adminLogout() {
 }
 
 function switchAdminTab(tab) {
-    ['rates', 'colors', 'products', 'reviews'].forEach(t => {
+    ['rates', 'colors', 'products', 'sales', 'reviews'].forEach(t => {
         document.getElementById(`admin-tab-${t}`).classList.add('hidden');
         const btn = document.getElementById(`tab-btn-${t}`);
         if (btn) {
@@ -433,6 +434,10 @@ function switchAdminTab(tab) {
                 ? 'admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-cyan text-brand-bg cursor-pointer transition-all'
                 : 'admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all';
         }
+    });
+    document.getElementById(`admin-tab-${tab}`).classList.remove('hidden');
+    if (tab === 'sales') fetchSales();
+}
     });
     document.getElementById(`admin-tab-${tab}`).classList.remove('hidden');
 }
@@ -498,6 +503,110 @@ function renderAdminDashboard() {
             <button onclick="deleteProductDB('${p.id}')" class="text-red-400 hover:bg-red-500/10 p-2 rounded-lg cursor-pointer"><i class="fa-solid fa-trash"></i></button>
         </div>
     `).join('');
+
+    renderSalesList();
+}
+
+async function fetchSales() {
+    const { data, error } = await supabaseClient
+        .from('movimientos_caja')
+        .select('*')
+        .order('created_at', { ascending: false });
+    if (error) {
+        showToast("Error al cargar ventas: " + error.message, "error");
+        return;
+    }
+    appState.sales = data || [];
+    renderSalesList();
+}
+
+function renderSalesList() {
+    const listEl = document.getElementById('admin-sales-list');
+    if (!listEl) return;
+
+    let totalIn = 0;
+    let totalOut = 0;
+    appState.sales.forEach(s => {
+        if (s.tipo === 'ingreso') totalIn += Number(s.monto_usd);
+        else totalOut += Number(s.monto_usd);
+    });
+
+    const inEl = document.getElementById('sales-total-in');
+    const outEl = document.getElementById('sales-total-out');
+    const netEl = document.getElementById('sales-net-balance');
+    const countEl = document.getElementById('sales-count');
+
+    if (inEl) inEl.textContent = formatUSD(totalIn);
+    if (outEl) outEl.textContent = formatUSD(totalOut);
+    if (netEl) netEl.textContent = formatUSD(totalIn - totalOut);
+    if (countEl) countEl.textContent = appState.sales.length;
+
+    if (!appState.sales.length) {
+        listEl.innerHTML = '<p class="text-xs text-gray-400 py-6 text-center">No hay ventas ni gastos registrados aún.</p>';
+        return;
+    }
+
+    listEl.innerHTML = appState.sales.map(s => {
+        const isIn = s.tipo === 'ingreso';
+        const fecha = new Date(s.created_at).toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric' });
+        return `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-brand-surface p-3 rounded-xl border ${isIn ? 'border-green-500/20' : 'border-red-500/20'}">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${isIn ? 'bg-green-500/15 text-green-400' : 'bg-red-500/15 text-red-400'}">${isIn ? 'INGRESO' : 'EGRESO'}</span>
+                        <span class="text-[11px] font-semibold text-white">${s.cliente}</span>
+                        ${s.telefono ? `<span class="text-[10px] text-gray-400">${s.telefono}</span>` : ''}
+                        <span class="text-[10px] text-gray-500">• ${fecha}</span>
+                    </div>
+                    <p class="text-xs text-gray-300 mt-1">${s.concepto} • <span class="text-brand-cyan">${s.metodo_pago}</span> • <span class="text-brand-yellow">${s.estado}</span></p>
+                </div>
+                <div class="flex items-center justify-between sm:justify-end gap-3">
+                    <div class="text-right">
+                        <span class="font-display font-bold text-sm ${isIn ? 'text-green-400' : 'text-red-400'}">${isIn ? '+' : '-'}${formatUSD(s.monto_usd)}</span>
+                        <span class="text-[10px] text-gray-400 block">Bs. ${Number(s.monto_ves || 0).toLocaleString('es-VE', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                    <button onclick="deleteSaleDB('${s.id}')" class="text-red-400 hover:bg-red-500/10 p-2 rounded-lg cursor-pointer" title="Eliminar"><i class="fa-solid fa-trash text-xs"></i></button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+const saleForm = document.getElementById('sale-form');
+if (saleForm) {
+    saleForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tipo = document.getElementById('sale-type').value;
+        const cliente = document.getElementById('sale-client').value.trim();
+        const telefono = document.getElementById('sale-phone').value.trim();
+        const concepto = document.getElementById('sale-concept').value.trim();
+        const monto_usd = parseFloat(document.getElementById('sale-usd').value);
+        const metodo_pago = document.getElementById('sale-method').value;
+        const estado = document.getElementById('sale-status').value;
+        const rate = getActiveRate();
+        const monto_ves = Number((monto_usd * Number(rate.value)).toFixed(2));
+
+        const { error } = await supabaseClient.from('movimientos_caja').insert([{
+            tipo, cliente, telefono, concepto, monto_usd, monto_ves, metodo_pago, estado
+        }]);
+        if (error) {
+            showToast("Error al guardar movimiento: " + error.message, "error");
+            return;
+        }
+        e.target.reset();
+        await fetchSales();
+        showToast(tipo === 'ingreso' ? "¡Venta registrada en caja!" : "Gasto registrado en caja");
+    });
+}
+
+async function deleteSaleDB(id) {
+    const { error } = await supabaseClient.from('movimientos_caja').delete().eq('id', id);
+    if (error) {
+        showToast("Error al eliminar: " + error.message, "error");
+        return;
+    }
+    await fetchSales();
+    showToast("Movimiento eliminado");
 }
 
 async function updateRateDB(id, val) {
