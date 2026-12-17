@@ -69,6 +69,21 @@ async function fetchConfig() {
     }
 }
 
+async function fetchRates() {
+    const { data, error } = await supabaseClient
+        .from('tasas_cambio')
+        .select('*')
+        .order('created_at', { ascending: true });
+    if (error) {
+        showToast("Error al cargar tasas: " + error.message, "error");
+        return;
+    }
+    appState.rates = data || [];
+    if (appState.rates.length > 0 && !appState.selectedRateId) {
+        appState.selectedRateId = appState.rates[0].id;
+    }
+}
+
 async function fetchColorStock() {
     const { data } = await supabaseClient.from('stock_colores').select('*').order('created_at');
     if (data) appState.colorStock = data;
