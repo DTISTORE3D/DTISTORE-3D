@@ -40,7 +40,7 @@ let appState = {
     lastQuoteSummary: "",
     chatHistory: []
 };
-
+ 
 document.addEventListener('DOMContentLoaded', () => {
     renderCategoryFilters();
     populateProductCategorySelect();
@@ -658,6 +658,9 @@ Reglas:
 1. Responde breve, directo y persuasivo (máximo 1 corto párrafo o lista corta).
 2. Si preguntan por precio personalizado, da un estimado en USD y Bs. considerando tiempos y cortes de luz en Venezuela.
 3. Cierra invitando a confirmar por WhatsApp.`;
+
+    try {
+        const res = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
