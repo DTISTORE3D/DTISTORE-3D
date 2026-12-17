@@ -18,7 +18,7 @@ module.exports = async function handler(req, res) {
             return res.status(400).json({ error: 'Formato de consulta inválido' });
         }
 
-        const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
+        const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
         let lastError = 'No se pudo obtener respuesta de Gemini';
 
         for (const model of models) {
