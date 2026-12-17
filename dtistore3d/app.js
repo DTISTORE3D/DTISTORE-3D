@@ -34,7 +34,11 @@ const appState = {
     rates: [],
     colorStock: [],
     products: [],
-    sales: []
+    sales: [],
+    chatHistory: [],
+    lastQuoteText: "",
+    quoteImageBase64: null,
+    quoteImageMime: null
 };
 
 // ----------------------------------------------------------------------------
@@ -59,13 +63,12 @@ async function initApp() {
     renderRateSelector();
     renderCategoryFilters();
     populateAdminCategorySelect();
+    populateQuoteColors();
     renderProductsGrid();
-}
 
-async function fetchConfig() {
-    const { data, error } = await supabaseClient.from('config_tienda').select('*').eq('id', 1).maybeSingle();
-    if (!error && data && data.whatsapp_number) {
-        appState.whatsappNumber = data.whatsapp_number;
+    // Si el admin está logueado, sincroniza BCV/Paralelo en segundo plano
+    if (appState.isAdminLoggedIn) {
+        syncLiveBCVRates(true);
     }
 }
 
@@ -475,11 +478,14 @@ function renderAdminDashboard() {
     if (kpiWa) kpiWa.textContent = appState.whatsappNumber;
 
     document.getElementById('admin-rates-list').innerHTML = appState.rates.map(r => `
-        <div class="flex items-center justify-between bg-brand-surface p-3 rounded-xl border border-brand-border">
-            <span class="font-bold text-sm text-white">${r.name}</span>
+        <div class="flex items-center justify-between gap-2 bg-brand-surface p-3 rounded-xl border border-brand-border">
+            <span class="font-bold text-sm text-white truncate">${r.name}</span>
             <div class="flex items-center gap-2">
-                <input type="number" step="0.01" value="${r.value}" onchange="updateRateDB('${r.id}', this.value)" class="w-28 bg-brand-card border border-brand-border rounded-lg px-2.5 py-1.5 text-right font-bold text-brand-yellow focus:outline-none focus:border-brand-cyan">
+                <input type="number" step="0.01" value="${r.value}" onchange="updateRateDB('${r.id}', this.value)" class="w-24 sm:w-28 bg-brand-card border border-brand-border rounded-lg px-2.5 py-1.5 text-right font-bold text-brand-yellow focus:outline-none focus:border-brand-cyan">
                 <span class="text-[11px] text-gray-400">Bs.</span>
+                <button type="button" onclick="deleteRateDB('${r.id}')" class="text-red-400 hover:bg-red-500/15 p-2 rounded-lg cursor-pointer transition-colors" title="Eliminar tasa">
+                    <i class="fa-solid fa-trash text-xs"></i>
+                </button>
             </div>
         </div>
     `).join('') || '<p class="text-xs text-gray-400">No hay tasas registradas aún. Pulsa "Sync BCV".</p>';
@@ -639,9 +645,25 @@ async function updateRateDB(id, val) {
     showToast("Tasa actualizada en la nube");
 }
 
-async function syncLiveBCVRates() {
+async function deleteRateDB(id) {
+    const { error } = await supabaseClient.from('tasas_cambio').delete().eq('id', id);
+    if (error) {
+        showToast("Error al eliminar tasa: " + error.message, "error");
+        return;
+    }
+    if (appState.selectedRateId === id) {
+        appState.selectedRateId = null;
+    }
+    await fetchRates();
+    renderRateSelector();
+    renderProductsGrid();
+    renderAdminDashboard();
+    showToast("Tasa eliminada");
+}
+
+async function syncLiveBCVRates(silent = false) {
     const btn = document.getElementById('btn-sync-bcv');
-    if (btn) {
+    if (btn && !silent) {
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sincronizando...';
     }
@@ -655,7 +677,7 @@ async function syncLiveBCVRates() {
         if (oficial && oficial.promedio) {
             const bcvRow = appState.rates.find(r => r.name.toLowerCase().includes('bcv'));
             if (bcvRow) {
-                await supabaseClient.from('tasas_cambio').update({ value: Number(oficial.promedio.toFixed(2)) }).eq('id', bcvRow.id);
+                await supabaseClient.from('tasas_cambio').update({ value: Number(oficial.promedio.toFixed(2)), updated_at: new Date().toISOString() }).eq('id', bcvRow.id);
             } else {
                 await supabaseClient.from('tasas_cambio').insert([{ name: 'Tasa BCV', value: Number(oficial.promedio.toFixed(2)) }]);
             }
@@ -664,7 +686,7 @@ async function syncLiveBCVRates() {
         if (paralelo && paralelo.promedio) {
             const parRow = appState.rates.find(r => r.name.toLowerCase().includes('paralelo'));
             if (parRow) {
-                await supabaseClient.from('tasas_cambio').update({ value: Number(paralelo.promedio.toFixed(2)) }).eq('id', parRow.id);
+                await supabaseClient.from('tasas_cambio').update({ value: Number(paralelo.promedio.toFixed(2)), updated_at: new Date().toISOString() }).eq('id', parRow.id);
             } else {
                 await supabaseClient.from('tasas_cambio').insert([{ name: 'Tasa Paralelo', value: Number(paralelo.promedio.toFixed(2)) }]);
             }
@@ -673,12 +695,12 @@ async function syncLiveBCVRates() {
         await fetchRates();
         renderRateSelector();
         renderProductsGrid();
-        renderAdminDashboard();
-        showToast("¡Tasa oficial del BCV sincronizada!");
+        if (appState.isAdminLoggedIn) renderAdminDashboard();
+        if (!silent) showToast("¡Tasa oficial del BCV sincronizada!");
     } catch (err) {
-        showToast("Error al sincronizar BCV: " + err.message, "error");
+        if (!silent) showToast("Error al sincronizar BCV: " + err.message, "error");
     } finally {
-        if (btn) {
+        if (btn && !silent) {
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Sync BCV';
         }
@@ -791,10 +813,111 @@ async function deleteProductDB(id) {
 }
 
 // ----------------------------------------------------------------------------
-// 6. ASESOR VIRTUAL IA CONECTADO A /api/chat.js (VERCEL SERVERLESS)
+// 6. COTIZADOR 3D INTELIGENTE (GEMINI VISION) + ASESOR VIRTUAL IA
 // ----------------------------------------------------------------------------
+function openQuoteModal() {
+    populateQuoteColors();
+    document.getElementById('quote-modal').classList.remove('hidden');
+}
+
+function closeQuoteModal() {
+    document.getElementById('quote-modal').classList.add('hidden');
+}
+
+function populateQuoteColors() {
+    const sel = document.getElementById('quote-color');
+    if (!sel) return;
+    const colors = getAvailableStockColorNames();
+    const list = colors.length ? colors : ["Negro Mate", "Blanco", "Azul Cian", "Amarillo", "Otro a consultar"];
+    sel.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join('');
+}
+
+function previewQuoteImage(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    document.getElementById('quote-file-label').textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = () => {
+        const result = reader.result;
+        const preview = document.getElementById('quote-image-preview');
+        preview.src = result;
+        preview.classList.remove('hidden');
+        const parts = result.split(',');
+        appState.quoteImageBase64 = parts[1];
+        appState.quoteImageMime = file.type || 'image/jpeg';
+    };
+    reader.readAsDataURL(file);
+}
+
+const aiQuoteForm = document.getElementById('ai-quote-form');
+if (aiQuoteForm) {
+    aiQuoteForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const desc = document.getElementById('quote-desc').value.trim();
+        const size = document.getElementById('quote-size').value;
+        const color = document.getElementById('quote-color').value;
+        const btn = document.getElementById('btn-submit-quote');
+        const resBox = document.getElementById('quote-result-box');
+        const resText = document.getElementById('quote-result-text');
+        const rate = getActiveRate();
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analizando pieza con IA...';
+
+        try {
+            const userParts = [{
+                text: `Cotiza esta pieza 3D para un cliente en Venezuela:\n- Descripción: ${desc}\n- Tamaño: ${size}\n- Color elegido: ${color}\n- Tasa activa (${rate.name}): ${Number(rate.value).toFixed(2)} Bs/USD.`
+            }];
+            if (appState.quoteImageBase64) {
+                userParts.push({
+                    inlineData: {
+                        mimeType: appState.quoteImageMime || 'image/jpeg',
+                        data: appState.quoteImageBase64
+                    }
+                });
+            }
+
+            const sysPrompt = `Eres el Cotizador Oficial de DTI.STORE3D en Venezuela. Responde en español, claro, persuasivo y estructurado.
+Calcula:
+1. Precio aproximado en USD y su equivalente en Bolívares usando la tasa ${Number(rate.value).toFixed(2)} Bs/USD (${rate.name}).
+2. Tiempo estimado de impresión + acabado + entrega (incluye SIEMPRE un margen realista por posibles cortes eléctricos en Venezuela, ej. 2 a 4 días hábiles según tamaño).
+3. Material recomendado (PLA+, PLA Silk, PETG o Resina HD) y por qué.
+4. Un cierre persuasivo invitando al cliente a confirmar su pedido por WhatsApp.`;
+
+            const res = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ role: 'user', parts: userParts }],
+                    systemInstruction: { parts: [{ text: sysPrompt }] }
+                })
+            });
+
+            const data = await res.json();
+            const reply = data.candidates?.[0]?.content?.parts?.[0]?.text
+                || `Para una pieza "${desc}" (${size}, color ${color}), te recomendamos escribirnos por WhatsApp para darte el precio exacto.`;
+
+            appState.lastQuoteText = `Cotización IA:\n• Pieza: ${desc}\n• Tamaño: ${size}\n• Color: ${color}\n\n${reply}`;
+            resText.textContent = reply;
+            resBox.classList.remove('hidden');
+        } catch {
+            showToast("No se pudo conectar con la IA. Intenta de nuevo o escríbenos por WhatsApp.", "error");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-sparkles"></i> Calcular Cotización con IA';
+        }
+    });
+}
+
+function sendQuoteToWhatsApp() {
+    openCustomOrderWhatsApp(appState.lastQuoteText || "Quiero cotizar una pieza personalizada 3D.");
+}
+
 function toggleAIChat() {
-    document.getElementById('ai-chat-window').classList.toggle('hidden');
+    const win = document.getElementById('ai-chat-window');
+    const teaser = document.getElementById('ai-chat-teaser');
+    if (teaser) teaser.classList.add('hidden');
+    win.classList.toggle('hidden');
 }
 
 document.getElementById('ai-chat-form').addEventListener('submit', async (e) => {
@@ -805,23 +928,44 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
     input.value = '';
 
     const box = document.getElementById('ai-chat-messages');
-    box.innerHTML += `<div class="ml-auto max-w-[85%] bg-brand-cyan text-brand-bg font-medium rounded-2xl p-3">${text}</div>`;
+    box.innerHTML += `<div class="ml-auto max-w-[85%] bg-brand-cyan text-brand-bg font-medium rounded-2xl rounded-tr-none p-3">${text}</div>`;
+    const typingId = 'typing-' + Date.now();
+    box.innerHTML += `<div id="${typingId}" class="mr-auto bg-brand-card border border-brand-border text-gray-400 rounded-2xl p-3 text-xs"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Pensando...</div>`;
+    box.scrollTop = box.scrollHeight;
+
+    appState.chatHistory.push({ role: 'user', parts: [{ text }] });
 
     try {
-        const catalogInfo = appState.products.map(p => `${p.name} (${formatUSD(p.priceUSD)} / ${formatVES(p.priceUSD)}, entrega: ${p.deliveryTime})`).join('; ');
+        const rate = getActiveRate();
+        const catalogInfo = appState.products.length
+            ? appState.products.map(p => `${p.name} (${formatUSD(p.priceUSD)} / ${formatVES(p.priceUSD)}, entrega: ${p.deliveryTime})`).join('; ')
+            : 'Catálogo en constante actualización bajo pedido';
+        const sysText = `Eres el Asesor Virtual de Ventas de DTI.STORE3D ("De tu imaginación 3D") en Venezuela.
+Personalidad: cercano, experto en impresión 3D, persuasivo y enfocado en cerrar la venta por WhatsApp.
+Tasa activa: ${rate.name} = ${Number(rate.value).toFixed(2)} Bs/USD.
+Reglas:
+- Todas las piezas se imprimen bajo pedido; considera tiempos realistas en Venezuela (posibles cortes de luz).
+- Catálogo actual: ${catalogInfo}.
+- Colores en stock: ${getAvailableStockColorNames().join(', ') || 'Consultar'}.
+- Si quieren cotizar una pieza nueva con imagen, invítalos a usar el botón amarillo "Cotizar con IA (Imagen)" o escribir a WhatsApp.`;
+
         const res = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text }] }],
-                systemInstruction: { parts: [{ text: `Eres el Asesor Virtual de DTI.STORE3D (De tu imaginación 3D) en Venezuela. Todo se imprime bajo pedido. Catálogo actual: ${catalogInfo}. Colores en stock: ${getAvailableStockColorNames().join(', ')}.` }] }
+                contents: appState.chatHistory.slice(-8),
+                systemInstruction: { parts: [{ text: sysText }] }
             })
         });
         const data = await res.json();
-        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Contáctanos por WhatsApp para atenderte de inmediato.";
-        box.innerHTML += `<div class="mr-auto max-w-[90%] bg-brand-card border border-brand-border text-gray-200 rounded-2xl p-3">${reply.replace(/\n/g, '<br>')}</div>`;
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "¡Escríbenos directo a WhatsApp para atenderte de inmediato y darte el mejor precio!";
+        appState.chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+
+        document.getElementById(typingId)?.remove();
+        box.innerHTML += `<div class="mr-auto max-w-[90%] bg-brand-card border border-brand-border text-gray-200 rounded-2xl rounded-tl-none p-3 leading-relaxed">${reply.replace(/\n/g, '<br>')}</div>`;
     } catch {
-        box.innerHTML += `<div class="mr-auto bg-brand-card border border-brand-border text-gray-200 rounded-2xl p-3">¡Escríbenos directo a WhatsApp para cotizar tu pieza 3D!</div>`;
+        document.getElementById(typingId)?.remove();
+        box.innerHTML += `<div class="mr-auto bg-brand-card border border-brand-border text-gray-200 rounded-2xl p-3">¡Escríbenos directo a WhatsApp para cotizar tu pieza 3D al instante!</div>`;
     }
     box.scrollTop = box.scrollHeight;
 });
