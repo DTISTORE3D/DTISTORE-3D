@@ -215,29 +215,64 @@
 
                 <!-- Dashboard Admin -->
                 <div id="admin-dashboard-view" class="hidden p-4 sm:p-6 space-y-6 max-h-[82vh] overflow-y-auto">
+                    <!-- Resumen Rápido (KPIs) -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div class="bg-brand-card border border-brand-border rounded-2xl p-4">
+                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Productos</span>
+                            <span id="kpi-products-count" class="font-display font-bold text-2xl text-white mt-1 block">0</span>
+                        </div>
+                        <div class="bg-brand-card border border-brand-border rounded-2xl p-4">
+                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Colores Activos</span>
+                            <span id="kpi-colors-count" class="font-display font-bold text-2xl text-brand-cyan mt-1 block">0</span>
+                        </div>
+                        <div class="bg-brand-card border border-brand-border rounded-2xl p-4">
+                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Tasa Activa</span>
+                            <span id="kpi-active-rate" class="font-display font-bold text-xl text-brand-yellow mt-1 block">-- Bs.</span>
+                        </div>
+                        <div class="bg-brand-card border border-brand-border rounded-2xl p-4">
+                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">WhatsApp</span>
+                            <span id="kpi-whatsapp" class="font-display font-bold text-sm text-green-400 mt-2 block truncate">04128920723</span>
+                        </div>
+                    </div>
+
                     <div class="flex flex-wrap gap-2 border-b border-brand-border pb-3">
-                        <button onclick="switchAdminTab('rates')" id="tab-btn-rates" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-cyan text-brand-bg cursor-pointer">Tasas & WhatsApp</button>
-                        <button onclick="switchAdminTab('colors')" id="tab-btn-colors" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 cursor-pointer">Stock de Colores</button>
-                        <button onclick="switchAdminTab('products')" id="tab-btn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 cursor-pointer">Productos</button>
-                        <button onclick="switchAdminTab('reviews')" id="tab-btn-reviews" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 cursor-pointer">Reseñas</button>
+                        <button onclick="switchAdminTab('rates')" id="tab-btn-rates" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-cyan text-brand-bg cursor-pointer transition-all"><i class="fa-solid fa-coins mr-1.5"></i>Tasas & WhatsApp</button>
+                        <button onclick="switchAdminTab('colors')" id="tab-btn-colors" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-palette mr-1.5"></i>Stock de Colores</button>
+                        <button onclick="switchAdminTab('products')" id="tab-btn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-cubes mr-1.5"></i>Productos</button>
+                        <button onclick="switchAdminTab('reviews')" id="tab-btn-reviews" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-star mr-1.5"></i>Reseñas</button>
                     </div>
 
                     <!-- Tab Tasas -->
                     <div id="admin-tab-rates" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <div class="bg-brand-card border border-brand-border rounded-2xl p-5">
-                            <h4 class="font-display font-bold text-white mb-3">Tasas de Cambio (Bs / USD)</h4>
-                            <div id="admin-rates-list" class="space-y-3 mb-4"></div>
-                            <form id="add-rate-form" class="flex gap-2">
-                                <input type="text" id="new-rate-name" placeholder="Nombre (ej. BCV)" required class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white">
-                                <input type="number" step="0.01" id="new-rate-value" placeholder="Bs." required class="w-24 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white">
-                                <button type="submit" class="bg-brand-yellow text-brand-bg font-bold text-xs px-3 py-2 rounded-xl cursor-pointer">Añadir</button>
+                        <div class="bg-brand-card border border-brand-border rounded-2xl p-5 space-y-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <h4 class="font-display font-bold text-white">Tasas de Cambio (Bs / USD)</h4>
+                                    <p class="text-[11px] text-gray-400">Edita manualmente o sincroniza con el BCV en vivo.</p>
+                                </div>
+                                <button onclick="syncLiveBCVRates()" id="btn-sync-bcv" class="bg-brand-cyan/15 hover:bg-brand-cyan/25 text-brand-cyan border border-brand-cyan/40 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all">
+                                    <i class="fa-solid fa-rotate"></i> Sync BCV
+                                </button>
+                            </div>
+                            <div id="admin-rates-list" class="space-y-3"></div>
+                            <form id="add-rate-form" class="flex gap-2 pt-2 border-t border-brand-border">
+                                <input type="text" id="new-rate-name" placeholder="Nombre (ej. Tasa BCV)" required class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-cyan">
+                                <input type="number" step="0.01" id="new-rate-value" placeholder="Bs." required class="w-24 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-cyan">
+                                <button type="submit" class="bg-brand-yellow hover:bg-yellow-400 text-brand-bg font-bold text-xs px-3 py-2 rounded-xl cursor-pointer">Añadir</button>
                             </form>
                         </div>
-                        <div class="bg-brand-card border border-brand-border rounded-2xl p-5">
-                            <h4 class="font-display font-bold text-white mb-3">WhatsApp de Pedidos</h4>
-                            <div class="flex gap-2">
-                                <input type="text" id="admin-whatsapp-input" placeholder="584121234567" class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white">
-                                <button onclick="saveWhatsAppConfig()" class="bg-green-500 text-brand-bg font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer">Guardar</button>
+                        <div class="bg-brand-card border border-brand-border rounded-2xl p-5 flex flex-col justify-between gap-4">
+                            <div>
+                                <h4 class="font-display font-bold text-white mb-1">WhatsApp Oficial de Pedidos</h4>
+                                <p class="text-xs text-gray-400 mb-4">Se usa para recibir las compras del catálogo y cotizaciones. Formato internacional sin signos (ej. <strong class="text-white">584128920723</strong>).</p>
+                                <div class="flex gap-2">
+                                    <input type="text" id="admin-whatsapp-input" placeholder="584128920723" class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500">
+                                    <button onclick="saveWhatsAppConfig()" id="btn-save-wa" class="bg-green-500 hover:bg-green-400 text-brand-bg font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer transition-all">Guardar</button>
+                                </div>
+                            </div>
+                            <div class="bg-brand-surface/70 border border-brand-border rounded-xl p-3 text-[11px] text-gray-400 flex items-start gap-2">
+                                <i class="fa-solid fa-circle-info text-brand-cyan mt-0.5"></i>
+                                <span>Cada vez que guardes un cambio aquí, se almacena directamente en tu base de datos de <strong>Supabase</strong> para todos los visitantes.</span>
                             </div>
                         </div>
                     </div>
