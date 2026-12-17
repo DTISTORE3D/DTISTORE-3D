@@ -126,6 +126,15 @@ function showToast(msg, type = 'success') {
     }, 3500);
 }
 
+function escapeHTML(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 async function fetchConfig() {
     const { data } = await supabaseClient.from('config_tienda').select('*').eq('id', 1).maybeSingle();
     if (data && data.whatsapp_number) {
@@ -356,19 +365,22 @@ function renderProductsGrid() {
     if (empty) empty.classList.add('hidden');
     grid.innerHTML = filtered.map(p => {
         const img = (p.images && p.images[0]) ? p.images[0] : 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
-        const delivery = p.delivery_time || 'Bajo pedido';
+        const delivery = escapeHTML(p.delivery_time || 'Bajo pedido');
+        const safeName = escapeHTML(p.name);
+        const safeCategory = escapeHTML(p.category);
+        const safeDesc = escapeHTML(p.description || '');
         return `
             <article onclick="openProductModal('${p.id}')" class="group bg-brand-card border border-brand-border hover:border-brand-cyan/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all hover:-translate-y-1 shadow-xl">
                 <div class="relative aspect-square overflow-hidden bg-brand-surface">
-                    <img src="${img}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    <img src="${img}" alt="${safeName}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                     <span class="absolute top-3 left-3 bg-black/75 backdrop-blur-sm border border-brand-yellow/40 text-brand-yellow text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
                         <i class="fa-regular fa-clock"></i> ${delivery}
                     </span>
                 </div>
                 <div class="p-4 flex flex-col flex-grow gap-2">
-                    <span class="text-[10px] uppercase tracking-wider text-brand-cyan font-semibold">${p.category}</span>
-                    <h3 class="font-display font-bold text-white text-base leading-snug line-clamp-1">${p.name}</h3>
-                    <p class="text-xs text-gray-400 line-clamp-3 leading-relaxed">${p.description || ''}</p>
+                    <span class="text-[10px] uppercase tracking-wider text-brand-cyan font-semibold">${safeCategory}</span>
+                    <h3 class="font-display font-bold text-white text-base leading-snug line-clamp-1">${safeName}</h3>
+                    <p class="text-xs text-gray-400 line-clamp-3 leading-relaxed">${safeDesc}</p>
                     <div class="flex items-center gap-1.5 text-[11px] text-amber-300/90 mt-auto pt-1">
                         <i class="fa-solid fa-truck-fast"></i>
                         <span>Impresión + entrega: <strong>${delivery}</strong></span>
@@ -391,18 +403,21 @@ function openProductModal(id) {
     if (!p) return;
     const modal = document.getElementById('product-modal');
     const content = document.getElementById('product-modal-content');
-    const colors = (p.colors && p.colors.length) ? p.colors : appState.colors.map(c => c.name);
+    const colors = (p.colors && p.colors.length) ? [...p.colors] : appState.colors.map(c => c.name);
     if (!colors.some(c => c.toLowerCase().includes('multicolor'))) {
         colors.push('Múltiples Colores / Multicolor');
     }
     appState.modalSelectedColor = colors[0] || 'A convenir';
 
     const mainImg = (p.images && p.images[0]) ? p.images[0] : 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
-    const delivery = p.delivery_time || 'A convenir';
+    const delivery = escapeHTML(p.delivery_time || 'A convenir');
+    const safeName = escapeHTML(p.name);
+    const safeCategory = escapeHTML(p.category);
+    const safeDesc = escapeHTML(p.description || '');
 
     content.innerHTML = `
         <div class="bg-brand-bg p-4 flex flex-col gap-3">
-            <img id="modal-main-img" src="${mainImg}" alt="${p.name}" class="w-full aspect-square object-cover rounded-xl border border-brand-border">
+            <img id="modal-main-img" src="${mainImg}" alt="${safeName}" class="w-full aspect-square object-cover rounded-xl border border-brand-border">
             ${(p.images && p.images.length > 1) ? `
                 <div class="flex gap-2 overflow-x-auto pb-1">
                     ${p.images.map(u => `<img src="${u}" onclick="document.getElementById('modal-main-img').src='${u}'" class="w-16 h-16 object-cover rounded-lg border border-brand-border hover:border-brand-cyan cursor-pointer">`).join('')}
@@ -410,8 +425,8 @@ function openProductModal(id) {
         </div>
         <div class="p-6 flex flex-col gap-4">
             <div>
-                <span class="text-xs uppercase tracking-wider text-brand-cyan font-bold">${p.category}</span>
-                <h2 class="font-display font-bold text-2xl text-white mt-1">${p.name}</h2>
+                <span class="text-xs uppercase tracking-wider text-brand-cyan font-bold">${safeCategory}</span>
+                <h2 class="font-display font-bold text-2xl text-white mt-1">${safeName}</h2>
             </div>
 
             <div class="bg-brand-card border border-brand-border rounded-xl p-3 flex items-center justify-between">
@@ -420,7 +435,7 @@ function openProductModal(id) {
                     <span class="font-display font-bold text-2xl text-white">$${Number(p.price_usd).toFixed(2)}</span>
                 </div>
                 <div class="text-right">
-                    <span class="text-[10px] uppercase text-gray-400 font-semibold block">${getActiveRate().name}</span>
+                    <span class="text-[10px] uppercase text-gray-400 font-semibold block">${escapeHTML(getActiveRate().name)}</span>
                     <span class="font-display font-bold text-lg text-brand-cyan">${formatVES(p.price_usd)} Bs.</span>
                 </div>
             </div>
@@ -434,16 +449,16 @@ function openProductModal(id) {
                 <span class="text-xs font-bold uppercase text-gray-300 block mb-2">Color disponible</span>
                 <div class="flex flex-wrap gap-2">
                     ${colors.map((c, idx) => `
-                        <button type="button" onclick="selectModalColor(this, '${c.replace(/'/g, "\\'")}')"
+                        <button type="button" data-color="${escapeHTML(c)}" onclick="selectModalColor(this, this.dataset.color)"
                             class="modal-color-btn px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer
                             ${idx === 0 ? 'bg-brand-cyan text-brand-bg border-brand-cyan' : 'bg-brand-card text-gray-300 border-brand-border'}">
-                            ${c}
+                            ${escapeHTML(c)}
                         </button>
                     `).join('')}
                 </div>
             </div>
 
-            <div class="text-xs sm:text-sm text-gray-300 leading-relaxed whitespace-pre-line border-t border-brand-border pt-3">${p.description || ''}</div>
+            <div class="text-xs sm:text-sm text-gray-300 leading-relaxed whitespace-pre-line border-t border-brand-border pt-3">${safeDesc}</div>
 
             <button onclick="orderProductWhatsApp('${p.id}')" class="mt-auto w-full bg-green-500 hover:bg-green-400 text-brand-bg font-display font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all">
                 <i class="fa-brands fa-whatsapp text-xl"></i> Comprar por WhatsApp
@@ -826,12 +841,58 @@ function renderAdminProducts() {
     list.innerHTML = appState.products.map(p => `
         <div class="flex items-center justify-between gap-3 bg-brand-surface border border-brand-border rounded-xl p-2.5">
             <div class="min-w-0">
-                <span class="text-xs sm:text-sm font-bold text-white block truncate">${p.name}</span>
-                <span class="text-[11px] text-gray-400">$${Number(p.price_usd).toFixed(2)} • ${p.delivery_time}</span>
+                <span class="text-xs sm:text-sm font-bold text-white block truncate">${escapeHTML(p.name)}</span>
+                <span class="text-[11px] text-gray-400">$${Number(p.price_usd).toFixed(2)} • ${escapeHTML(p.delivery_time)}</span>
             </div>
-            <button onclick="deleteProductDB('${p.id}')" class="text-red-400 hover:text-red-300 px-2 py-1 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+            <div class="flex items-center gap-1 shrink-0">
+                <button onclick="editProduct('${p.id}')" title="Editar producto" class="text-brand-cyan hover:text-cyan-300 px-2 py-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button onclick="deleteProductDB('${p.id}')" title="Eliminar producto" class="text-red-400 hover:text-red-300 px-2 py-1 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+            </div>
         </div>
     `).join('');
+}
+
+function editProduct(id) {
+    const p = appState.products.find(x => x.id === id);
+    if (!p) return;
+
+    document.getElementById('edit-product-id').value = p.id;
+    document.getElementById('prod-name').value = p.name || '';
+    document.getElementById('prod-category').value = p.category || '';
+    document.getElementById('prod-price').value = p.price_usd || '';
+    document.getElementById('prod-delivery').value = p.delivery_time || '';
+    document.getElementById('prod-desc').value = p.description || '';
+
+    const title = document.getElementById('product-form-title');
+    if (title) title.textContent = `Editando: ${p.name}`;
+
+    const prodColors = Array.isArray(p.colors) ? p.colors : [];
+    document.querySelectorAll('.prod-color-cb').forEach(cb => {
+        cb.checked = prodColors.includes(cb.value);
+    });
+
+    appState.uploadedImageUrls = Array.isArray(p.images) ? [...p.images] : [];
+    const grid = document.getElementById('upload-preview-grid');
+    if (grid) {
+        grid.innerHTML = appState.uploadedImageUrls.map(url =>
+            `<img src="${url}" class="w-full h-16 object-cover rounded-lg border border-brand-border">`
+        ).join('');
+    }
+
+    document.getElementById('product-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast("Producto cargado para editar");
+}
+
+function resetProductForm() {
+    const form = document.getElementById('product-form');
+    if (form) form.reset();
+    const editId = document.getElementById('edit-product-id');
+    if (editId) editId.value = '';
+    const title = document.getElementById('product-form-title');
+    if (title) title.textContent = 'Publicar Producto 3D';
+    appState.uploadedImageUrls = [];
+    const grid = document.getElementById('upload-preview-grid');
+    if (grid) grid.innerHTML = '';
 }
 
 async function deleteProductDB(id) {
@@ -842,19 +903,47 @@ async function deleteProductDB(id) {
 
 async function handleImageUpload(event) {
     const files = Array.from(event.target.files || []);
-    const grid = document.getElementById('upload-preview-grid');
-    appState.uploadedImageUrls = [];
-    grid.innerHTML = '';
+    if (!files.length) return;
 
-    for (const file of files) {
-        const fileName = `${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
-        const { error } = await supabaseClient.storage.from('productos-3d').upload(fileName, file);
-        if (!error) {
-            const { data } = supabaseClient.storage.from('productos-3d').getPublicUrl(fileName);
-            appState.uploadedImageUrls.push(data.publicUrl);
-            grid.innerHTML += `<img src="${data.publicUrl}" class="w-full h-16 object-cover rounded-lg border border-brand-border">`;
-        } else {
-            showToast("Error subiendo foto: " + error.message, "error");
+    const grid = document.getElementById('upload-preview-grid');
+    const submitBtn = document.querySelector('#product-form button[type="submit"]');
+    const isEditing = !!document.getElementById('edit-product-id')?.value;
+
+    if (!isEditing) {
+        appState.uploadedImageUrls = [];
+        if (grid) grid.innerHTML = '';
+    }
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.dataset.originalText = submitBtn.textContent;
+        submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Subiendo fotos...`;
+    }
+
+    try {
+        for (const file of files) {
+            const safeFileName = file.name
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-zA-Z0-9._-]/g, '_');
+            const fileName = `${Date.now()}_${safeFileName}`;
+
+            const { error } = await supabaseClient.storage.from('productos-3d').upload(fileName, file);
+            if (!error) {
+                const { data } = supabaseClient.storage.from('productos-3d').getPublicUrl(fileName);
+                appState.uploadedImageUrls.push(data.publicUrl);
+                if (grid) {
+                    grid.innerHTML += `<img src="${data.publicUrl}" class="w-full h-16 object-cover rounded-lg border border-brand-border">`;
+                }
+            } else {
+                showToast("Error subiendo foto: " + error.message, "error");
+            }
+        }
+        showToast("Fotos listas");
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = submitBtn.dataset.originalText || 'Guardar Producto';
         }
     }
 }
@@ -969,6 +1058,7 @@ function setupEventListeners() {
 
     document.getElementById('product-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const editId = document.getElementById('edit-product-id')?.value.trim();
         const colors = Array.from(document.querySelectorAll('.prod-color-cb:checked')).map(cb => cb.value);
         const payload = {
             name: document.getElementById('prod-name').value.trim(),
@@ -979,14 +1069,21 @@ function setupEventListeners() {
             colors,
             images: appState.uploadedImageUrls
         };
-        const { error } = await supabaseClient.from('productos').insert([payload]);
+
+        let error;
+        if (editId) {
+            const res = await supabaseClient.from('productos').update(payload).eq('id', editId);
+            error = res.error;
+        } else {
+            const res = await supabaseClient.from('productos').insert([payload]);
+            error = res.error;
+        }
+
         if (error) {
             showToast("Error al guardar producto: " + error.message, "error");
         } else {
-            e.target.reset();
-            appState.uploadedImageUrls = [];
-            document.getElementById('upload-preview-grid').innerHTML = '';
-            showToast("Producto publicado en el catálogo");
+            resetProductForm();
+            showToast(editId ? "Producto actualizado correctamente" : "Producto publicado en el catálogo");
             await fetchProducts();
         }
     });
