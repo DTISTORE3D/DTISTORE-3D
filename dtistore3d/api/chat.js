@@ -2,7 +2,7 @@
 // VERCEL SERVERLESS FUNCTION: /api/chat.js
 // Protege tu GEMINI_API_KEY en el servidor para que nadie pueda verla en el navegador
 // ============================================================================
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Método no permitido' });
     }
