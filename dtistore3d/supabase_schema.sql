@@ -92,3 +92,23 @@ CREATE POLICY "Admin todo tasas" ON tasas_cambio FOR ALL USING (auth.role() = 'a
 CREATE POLICY "Admin todo colores" ON stock_colores FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Admin todo productos" ON productos FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Admin borrar resenas" ON resenas FOR DELETE USING (auth.role() = 'authenticated');
+
+-- 6. Tabla de Control de Ventas, Clientes y Caja (Ingresos y Egresos)
+CREATE TABLE IF NOT EXISTS movimientos_caja (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tipo TEXT CHECK (tipo IN ('ingreso', 'egreso')) NOT NULL DEFAULT 'ingreso',
+    cliente TEXT NOT NULL,
+    telefono TEXT DEFAULT '',
+    concepto TEXT NOT NULL,
+    monto_usd NUMERIC(10, 2) NOT NULL,
+    monto_ves NUMERIC(14, 2) DEFAULT 0,
+    metodo_pago TEXT NOT NULL DEFAULT 'Pago Móvil',
+    estado TEXT NOT NULL DEFAULT 'Pagado',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE movimientos_caja ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Admin todo movimientos" ON movimientos_caja FOR ALL USING (auth.role() = 'authenticated');
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT ALL PRIVILEGES ON TABLE public.movimientos_caja TO authenticated;
