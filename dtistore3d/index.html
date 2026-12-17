@@ -239,6 +239,7 @@
                         <button onclick="switchAdminTab('rates')" id="tab-btn-rates" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-cyan text-brand-bg cursor-pointer transition-all"><i class="fa-solid fa-coins mr-1.5"></i>Tasas & WhatsApp</button>
                         <button onclick="switchAdminTab('colors')" id="tab-btn-colors" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-palette mr-1.5"></i>Stock de Colores</button>
                         <button onclick="switchAdminTab('products')" id="tab-btn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-cubes mr-1.5"></i>Productos</button>
+                        <button onclick="switchAdminTab('sales')" id="tab-btn-sales" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-cash-register mr-1.5"></i>Ventas & Caja</button>
                         <button onclick="switchAdminTab('reviews')" id="tab-btn-reviews" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-star mr-1.5"></i>Reseñas</button>
                     </div>
 
@@ -326,6 +327,62 @@
                         <div class="lg:col-span-7 bg-brand-card border border-brand-border rounded-2xl p-5">
                             <h4 class="font-display font-bold text-white mb-3">Productos Publicados (<span id="admin-prod-count">0</span>)</h4>
                             <div id="admin-products-list" class="space-y-2.5"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab Ventas y Caja -->
+                    <div id="admin-tab-sales" class="hidden space-y-6">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="bg-brand-card border border-green-500/30 rounded-2xl p-4">
+                                <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Total Ingresos (Ventas)</span>
+                                <span id="sales-total-in" class="font-display font-bold text-2xl text-green-400 mt-1 block">$0.00</span>
+                            </div>
+                            <div class="bg-brand-card border border-red-500/30 rounded-2xl p-4">
+                                <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Total Egresos (Gastos)</span>
+                                <span id="sales-total-out" class="font-display font-bold text-2xl text-red-400 mt-1 block">$0.00</span>
+                            </div>
+                            <div class="bg-brand-card border border-brand-cyan/40 rounded-2xl p-4">
+                                <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Balance Neto en Caja</span>
+                                <span id="sales-net-balance" class="font-display font-bold text-2xl text-brand-cyan mt-1 block">$0.00</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                            <div class="lg:col-span-4 bg-brand-card border border-brand-border rounded-2xl p-5">
+                                <h4 class="font-display font-bold text-white mb-3">Registrar Movimiento</h4>
+                                <form id="sale-form" class="space-y-3">
+                                    <select id="sale-type" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white font-semibold">
+                                        <option value="ingreso">🟢 Ingreso (Venta a cliente)</option>
+                                        <option value="egreso">🔴 Egreso (Gasto / Insumos)</option>
+                                    </select>
+                                    <input type="text" id="sale-client" required placeholder="Cliente o Proveedor (ej. Juan Pérez)" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
+                                    <input type="text" id="sale-phone" placeholder="Teléfono (opcional)" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
+                                    <input type="text" id="sale-concept" required placeholder="Concepto / Pieza 3D (ej. Lámpara Luna)" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <input type="number" step="0.01" id="sale-usd" required placeholder="Monto USD" class="bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
+                                        <select id="sale-method" class="bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white">
+                                            <option value="Pago Móvil">Pago Móvil</option>
+                                            <option value="Efectivo $">Efectivo $</option>
+                                            <option value="USDT / Binance">USDT / Binance</option>
+                                            <option value="Zelle">Zelle</option>
+                                            <option value="Transferencia Bs">Transferencia Bs</option>
+                                        </select>
+                                    </div>
+                                    <select id="sale-status" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
+                                        <option value="Pagado">Pagado</option>
+                                        <option value="Pendiente">Pendiente / Abono</option>
+                                        <option value="Entregado">Entregado</option>
+                                    </select>
+                                    <button type="submit" class="w-full bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-bold py-2.5 rounded-xl cursor-pointer transition-all">Guardar Movimiento</button>
+                                </form>
+                            </div>
+
+                            <div class="lg:col-span-8 bg-brand-card border border-brand-border rounded-2xl p-5">
+                                <div class="flex items-center justify-between mb-3">
+                                    <h4 class="font-display font-bold text-white">Historial de Ventas y Gastos (<span id="sales-count">0</span>)</h4>
+                                </div>
+                                <div id="admin-sales-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+                            </div>
                         </div>
                     </div>
 
