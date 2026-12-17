@@ -215,7 +215,7 @@
 
                         <div>
                             <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">2. Describe tu pieza y para qué la usarás</label>
-                            <textarea id="quote-desc" rows="3" required placeholder="Ej: Quiero un organizador de brochas de maquillaje resistente, o una figura coleccionable de 15 cm..." class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-cyan"></textarea>
+                            <textarea id="quote-desc" rows="3" required placeholder="Ej: Este es el logo de mi empresa, lo quiero como llavero de 6 cm para regalar a clientes, ¿cuánto sería un aproximado?" class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-cyan"></textarea>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -244,7 +244,7 @@
                         <div class="flex items-center justify-between border-b border-brand-border pb-2">
                             <span class="font-display font-bold text-sm text-brand-yellow"><i class="fa-solid fa-robot mr-1.5"></i> Estimado de DTI.STORE3D IA</span>
                         </div>
-                        <div id="quote-result-text" class="text-xs sm:text-sm text-gray-200 leading-relaxed whitespace-pre-line"></div>
+                        <div id="quote-result-text" class="text-xs sm:text-sm text-gray-200 leading-relaxed whitespace-pre-line max-h-60 overflow-y-auto pr-2"></div>
                         <button type="button" onclick="sendQuoteToWhatsApp()" class="w-full bg-green-500 hover:bg-green-400 text-brand-bg font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer">
                             <i class="fa-brands fa-whatsapp text-lg"></i> Enviar esta cotización a WhatsApp
                         </button>
