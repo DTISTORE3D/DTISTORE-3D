@@ -50,15 +50,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function initApp() {
     if (!supabaseClient) {
+        const headerVal = document.getElementById('header-rate-value');
+        if (headerVal) headerVal.textContent = "Sin Supabase";
         showToast("Configura tu SUPABASE_URL en supabase-config.js", "error");
         return;
     }
 
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    appState.isAdminLoggedIn = !!session;
-    updateAdminHeaderLabel();
+    try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        appState.isAdminLoggedIn = !!session;
+        updateAdminHeaderLabel();
+    } catch (e) {
+        console.warn("Sesión no disponible:", e);
+    }
 
-    await Promise.all([
+    await Promise.allSettled([
         fetchConfig(),
         fetchRates(),
         fetchColors(),
@@ -102,128 +108,32 @@ async function fetchConfig() {
 }
 
 async function fetchRates() {
-    const { data, error } = await supabaseClient
-        .from('tasas_cambio')
-        .select('*')
-        .order('updated_at', { ascending: false });
-
-    if (error) {
-        showToast("Error al cargar tasas: " + error.message, "error");
-        return;
-    }
-
-    appState.rates = data || [];
-    if (appState.rates.length > 0 && !appState.selectedRateId) {
-        appState.selectedRateId = appState.rates[0].id;
-    }
-    renderRateSelector();
-    renderAdminRates();
-    updateAdminKPIs();
-}
-
-async function fetchColors() {
-    const { data, error } = await supabaseClient
-        .from('stock_colores')
-        .select('*')
-        .order('name', { ascending: true });
-
-    if (!error && data) {
-        appState.colors = data;
-    }
-    renderAdminColors();
-    populateQuoteColors();
-    updateAdminKPIs();
-}
-
-async function fetchProducts() {
-    const { data, error } = await supabaseClient
-        .from('productos')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-    if (!error && data) {
-        appState.products = data;
-    }
-    renderProductsGrid();
-    renderAdminProducts();
-    updateAdminKPIs();
-}
-
-async function fetchSales() {
-    if (!appState.isAdminLoggedIn) return;
-    const { data, error } = await supabaseClient
-        .from('movimientos_caja')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-    if (error) {
-        showToast("Error al cargar ventas: " + error.message, "error");
-        return;
-    }
-    appState.sales = data || [];
-    renderAdminSales();
-}
-
-function getActiveRate() {
-    if (!appState.rates.length) return { name: "Tasa Base", value: 1 };
-    return appState.rates.find(r => r.id === appState.selectedRateId) || appState.rates[0];
-}
-
-function formatVES(usd) {
-    const rate = getActiveRate();
-    const total = Number(usd || 0) * Number(rate.value || 1);
-    return total.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function renderRateSelector() {
-    const select = document.getElementById('currency-rate-selector');
     const headerVal = document.getElementById('header-rate-value');
-    if (!select) return;
-
-    if (!appState.rates.length) {
-        select.innerHTML = `<option value="">Sin tasas</option>`;
-        if (headerVal) headerVal.textContent = "Sin configurar";
-        return;
-    }
-
-    select.innerHTML = appState.rates.map(r =>
-        `<option value="${r.id}" ${r.id === appState.selectedRateId ? 'selected' : ''}>${r.name} (${Number(r.value).toFixed(2)} Bs.)</option>`
-    ).join('');
-
-    const active = getActiveRate();
-    if (headerVal) headerVal.textContent = `1 $ = ${Number(active.value).toFixed(2)} Bs.`;
-}
-
-async function syncLiveBCVRates(silent = false) {
-    if (!appState.isAdminLoggedIn) return;
-    const btn = document.getElementById('btn-sync-bcv');
-    if (btn && !silent) {
-        btn.disabled = true;
-        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Sync...`;
-    }
+    const select = document.getElementById('currency-rate-selector');
 
     try {
-        const res = await fetch('https://ve.dolarapi.com/v1/dolares');
-        const data = await res.json();
-        const oficial = data.find(d => d.fuente === 'oficial');
-        const paralelo = data.find(d => d.fuente === 'paralelo');
+        const { data, error } = await supabaseClient
+            .from('tasas_cambio')
+            .select('*')
+            .order('updated_at', { ascending: false });
 
-        if (oficial && oficial.promedio) {
-            await upsertRateByName('Tasa BCV', Number(oficial.promedio.toFixed(2)));
-        }
-        if (paralelo && paralelo.promedio) {
-            await upsertRateByName('Tasa Paralelo', Number(paralelo.promedio.toFixed(2)));
+        if (error) {
+            if (headerVal) headerVal.textContent = "Error tasa";
+            if (select) select.innerHTML = `<option value="">Error</option>`;
+            showToast("Error al cargar tasas: " + error.message, "error");
+            return;
         }
 
-        await fetchRates();
-        if (!silent) showToast("Tasas BCV y Paralelo actualizadas en vivo");
-    } catch (e) {
-        if (!silent) showToast("No se pudo conectar con ve.dolarapi.com", "error");
-    } finally {
-        if (btn && !silent) {
-            btn.disabled = false;
-            btn.innerHTML = `<i class="fa-solid fa-rotate"></i> Sync BCV`;
+        appState.rates = data || [];
+        if (appState.rates.length > 0 && !appState.selectedRateId) {
+            appState.selectedRateId = appState.rates[0].id;
         }
+        renderRateSelector();
+        renderAdminRates();
+        updateAdminKPIs();
+    } catch (err) {
+        if (headerVal) headerVal.textContent = "Sin conexión";
+        showToast("No se pudo conectar a Supabase: " + err.message, "error");
     }
 }
 
