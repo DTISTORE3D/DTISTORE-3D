@@ -492,11 +492,33 @@ function previewQuoteImage(event) {
 
     const reader = new FileReader();
     reader.onload = (e) => {
-        const dataUrl = e.target.result;
-        preview.src = dataUrl;
-        preview.classList.remove('hidden');
-        appState.quoteImageMime = file.type || 'image/jpeg';
-        appState.quoteImageBase64 = dataUrl.split(',')[1];
+        const img = new Image();
+        img.onload = () => {
+            // Redimensionar para no superar el límite de 4.5 MB en Vercel
+            const maxDim = 800;
+            let width = img.width;
+            let height = img.height;
+            if (width > height && width > maxDim) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+            } else if (height > maxDim) {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+            preview.src = compressedDataUrl;
+            preview.classList.remove('hidden');
+            appState.quoteImageMime = 'image/jpeg';
+            appState.quoteImageBase64 = compressedDataUrl.split(',')[1];
+        };
+        img.src = e.target.result;
     };
     reader.readAsDataURL(file);
 }
