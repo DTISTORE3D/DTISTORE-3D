@@ -25,7 +25,7 @@ const CATEGORIES = [
 ];
 
 const appState = {
-    whatsappNumber: "584120000000",
+    whatsappNumber: "584128920723",
     isAdminLoggedIn: false,
     selectedRateId: null,
     selectedCategory: "Todos",
@@ -37,7 +37,7 @@ const appState = {
 };
 
 // ----------------------------------------------------------------------------
-// 1. CARGA INICIAL DESDE SUPABASE
+// 1. CARGA INICIAL DESDE SUPABASE + SINCRONIZACIÓN BCV
 // ----------------------------------------------------------------------------
 async function initApp() {
     if (!supabaseClient) {
@@ -62,15 +62,9 @@ async function initApp() {
 }
 
 async function fetchConfig() {
-    const { data } = await supabaseClient.from('config_tienda').select('*').eq('id', 1).single();
-    if (data) appState.whatsappNumber = data.whatsapp_number;
-}
-
-async function fetchRates() {
-    const { data } = await supabaseClient.from('tasas_cambio').select('*').order('name');
-    if (data && data.length > 0) {
-        appState.rates = data;
-        if (!appState.selectedRateId) appState.selectedRateId = data[0].id;
+    const { data, error } = await supabaseClient.from('config_tienda').select('*').eq('id', 1).maybeSingle();
+    if (!error && data && data.whatsapp_number) {
+        appState.whatsappNumber = data.whatsapp_number;
     }
 }
 
@@ -219,7 +213,7 @@ function renderProductsGrid() {
                 <div>
                     <div class="relative aspect-square overflow-hidden bg-brand-surface">
                         <img src="${img}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                        <div class="absolute top-3 left-3 bg-brand-bg/90 border border-brand-yellow/40 text-brand-yellow text-[11px] font-bold px-2.5 py-1 rounded-lg">
+                        <div class="absolute top-3 left-3 bg-brand-bg/90 border border-brand-yellow/40 text-brand-yellow text-[11px] font-bold px-2.5 py-1 rounded-lg shadow">
                             <i class="fa-solid fa-clock mr-1"></i>${p.deliveryTime}
                         </div>
                         <div class="absolute top-3 right-3 bg-brand-bg/85 text-white text-xs font-bold px-2 py-1 rounded-lg border border-brand-border">
@@ -229,7 +223,11 @@ function renderProductsGrid() {
                     <div class="p-4">
                         <span class="text-[11px] uppercase tracking-wider text-brand-cyan font-semibold">${p.category}</span>
                         <h3 class="font-display font-bold text-base text-white mt-1 line-clamp-2">${p.name}</h3>
-                        <p class="text-xs text-gray-400 mt-1.5 line-clamp-2">${p.description}</p>
+                        <p class="text-xs text-gray-300 mt-1.5 line-clamp-3 leading-relaxed">${p.description}</p>
+                        <div class="mt-3 inline-flex items-center gap-1.5 bg-brand-yellow/10 border border-brand-yellow/30 text-brand-yellow text-[11px] font-semibold px-2.5 py-1 rounded-lg">
+                            <i class="fa-solid fa-hourglass-half"></i>
+                            <span>Impresión + entrega: ${p.deliveryTime}</span>
+                        </div>
                         <div class="flex items-center gap-1.5 mt-3">
                             <span class="text-[10px] text-gray-400">Colores:</span>
                             ${colors.slice(0, 6).map(c => `<span title="${c}" class="w-3.5 h-3.5 rounded-full border border-brand-bg" style="background-color:${getColorHexByName(c)};"></span>`).join('')}
@@ -311,10 +309,11 @@ function renderProductModal() {
             <div>
                 <span class="text-xs font-bold text-brand-cyan uppercase">${p.category}</span>
                 <h3 class="font-display font-bold text-2xl text-white mt-1 mb-3">${p.name}</h3>
-                <div class="bg-brand-yellow/10 border border-brand-yellow/40 rounded-xl p-3 mb-4 text-xs text-brand-yellow">
-                    <strong>⏳ Tiempo hábil de fabricación: ${p.deliveryTime}</strong> (Se imprime al confirmar tu pedido).
+                <div class="bg-brand-yellow/10 border border-brand-yellow/40 rounded-xl p-3 mb-4 text-xs text-brand-yellow leading-relaxed">
+                    <strong><i class="fa-solid fa-clock mr-1"></i>Tiempo total estimado: ${p.deliveryTime}</strong><br>
+                    Incluye impresión 3D bajo pedido, acabado y entrega.
                 </div>
-                <p class="text-sm text-gray-300 mb-5">${p.description}</p>
+                <p class="text-sm text-gray-300 mb-5 leading-relaxed whitespace-pre-line">${p.description}</p>
                 <div class="mb-4">
                     <span class="block text-xs text-gray-400 uppercase font-bold mb-2">Color: <strong class="text-white">${selectedColor}</strong></span>
                     <div class="flex flex-wrap gap-2">
@@ -428,6 +427,12 @@ async function adminLogout() {
 function switchAdminTab(tab) {
     ['rates', 'colors', 'products', 'reviews'].forEach(t => {
         document.getElementById(`admin-tab-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (btn) {
+            btn.className = t === tab
+                ? 'admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-cyan text-brand-bg cursor-pointer transition-all'
+                : 'admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all';
+        }
     });
     document.getElementById(`admin-tab-${tab}`).classList.remove('hidden');
 }
@@ -440,12 +445,27 @@ function populateAdminCategorySelect(selected = "") {
 }
 
 function renderAdminDashboard() {
+    // Actualizar tarjetas KPI superiores
+    const activeRate = getActiveRate();
+    const kpiProds = document.getElementById('kpi-products-count');
+    const kpiColors = document.getElementById('kpi-colors-count');
+    const kpiRate = document.getElementById('kpi-active-rate');
+    const kpiWa = document.getElementById('kpi-whatsapp');
+
+    if (kpiProds) kpiProds.textContent = appState.products.length;
+    if (kpiColors) kpiColors.textContent = appState.colorStock.filter(c => c.in_stock).length;
+    if (kpiRate) kpiRate.textContent = `${Number(activeRate.value).toFixed(2)} Bs.`;
+    if (kpiWa) kpiWa.textContent = appState.whatsappNumber;
+
     document.getElementById('admin-rates-list').innerHTML = appState.rates.map(r => `
         <div class="flex items-center justify-between bg-brand-surface p-3 rounded-xl border border-brand-border">
-            <span class="font-bold text-sm">${r.name}</span>
-            <input type="number" step="0.01" value="${r.value}" onchange="updateRateDB('${r.id}', this.value)" class="w-28 bg-brand-card border border-brand-border rounded-lg px-2 py-1 text-right font-bold text-brand-yellow">
+            <span class="font-bold text-sm text-white">${r.name}</span>
+            <div class="flex items-center gap-2">
+                <input type="number" step="0.01" value="${r.value}" onchange="updateRateDB('${r.id}', this.value)" class="w-28 bg-brand-card border border-brand-border rounded-lg px-2.5 py-1.5 text-right font-bold text-brand-yellow focus:outline-none focus:border-brand-cyan">
+                <span class="text-[11px] text-gray-400">Bs.</span>
+            </div>
         </div>
-    `).join('');
+    `).join('') || '<p class="text-xs text-gray-400">No hay tasas registradas aún. Pulsa "Sync BCV".</p>';
 
     document.getElementById('admin-whatsapp-input').value = appState.whatsappNumber;
 
@@ -481,28 +501,104 @@ function renderAdminDashboard() {
 }
 
 async function updateRateDB(id, val) {
-    await supabaseClient.from('tasas_cambio').update({ value: parseFloat(val) }).eq('id', id);
+    const numVal = parseFloat(val);
+    if (isNaN(numVal) || numVal <= 0) {
+        showToast("Ingresa un valor de tasa válido", "error");
+        return;
+    }
+    const { error } = await supabaseClient.from('tasas_cambio').update({ value: numVal, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) {
+        showToast("Error al guardar tasa: " + error.message, "error");
+        return;
+    }
     await fetchRates();
     renderRateSelector();
     renderProductsGrid();
+    renderAdminDashboard();
     showToast("Tasa actualizada en la nube");
+}
+
+async function syncLiveBCVRates() {
+    const btn = document.getElementById('btn-sync-bcv');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sincronizando...';
+    }
+    try {
+        const res = await fetch('https://ve.dolarapi.com/v1/dolares');
+        if (!res.ok) throw new Error('No se pudo conectar con la API del BCV');
+        const list = await res.json();
+        const oficial = list.find(d => d.fuente === 'oficial');
+        const paralelo = list.find(d => d.fuente === 'paralelo');
+
+        if (oficial && oficial.promedio) {
+            const bcvRow = appState.rates.find(r => r.name.toLowerCase().includes('bcv'));
+            if (bcvRow) {
+                await supabaseClient.from('tasas_cambio').update({ value: Number(oficial.promedio.toFixed(2)) }).eq('id', bcvRow.id);
+            } else {
+                await supabaseClient.from('tasas_cambio').insert([{ name: 'Tasa BCV', value: Number(oficial.promedio.toFixed(2)) }]);
+            }
+        }
+
+        if (paralelo && paralelo.promedio) {
+            const parRow = appState.rates.find(r => r.name.toLowerCase().includes('paralelo'));
+            if (parRow) {
+                await supabaseClient.from('tasas_cambio').update({ value: Number(paralelo.promedio.toFixed(2)) }).eq('id', parRow.id);
+            } else {
+                await supabaseClient.from('tasas_cambio').insert([{ name: 'Tasa Paralelo', value: Number(paralelo.promedio.toFixed(2)) }]);
+            }
+        }
+
+        await fetchRates();
+        renderRateSelector();
+        renderProductsGrid();
+        renderAdminDashboard();
+        showToast("¡Tasa oficial del BCV sincronizada!");
+    } catch (err) {
+        showToast("Error al sincronizar BCV: " + err.message, "error");
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Sync BCV';
+        }
+    }
 }
 
 document.getElementById('add-rate-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = document.getElementById('new-rate-name').value.trim();
     const value = parseFloat(document.getElementById('new-rate-value').value);
-    await supabaseClient.from('tasas_cambio').insert([{ name, value }]);
+    const { error } = await supabaseClient.from('tasas_cambio').insert([{ name, value }]);
+    if (error) {
+        showToast("Error al añadir tasa: " + error.message, "error");
+        return;
+    }
+    e.target.reset();
     await fetchRates();
     renderRateSelector();
     renderAdminDashboard();
+    showToast("Tasa añadida en Supabase");
 });
 
 async function saveWhatsAppConfig() {
-    const num = document.getElementById('admin-whatsapp-input').value.replace(/\D/g, '');
-    await supabaseClient.from('config_tienda').update({ whatsapp_number: num }).eq('id', 1);
+    let num = document.getElementById('admin-whatsapp-input').value.replace(/\D/g, '');
+    if (num.startsWith('0')) num = '58' + num.slice(1);
+    if (num.length < 10) {
+        showToast("Ingresa un número válido (ej. 584128920723)", "error");
+        return;
+    }
+    const { error } = await supabaseClient.from('config_tienda').upsert({
+        id: 1,
+        whatsapp_number: num,
+        updated_at: new Date().toISOString()
+    });
+    if (error) {
+        showToast("Error al guardar WhatsApp: " + error.message, "error");
+        return;
+    }
     appState.whatsappNumber = num;
-    showToast("WhatsApp guardado en la nube");
+    renderAdminDashboard();
+    showToast("WhatsApp guardado: +" + num);
 }
 
 document.getElementById('add-stock-color-form').addEventListener('submit', async (e) => {
