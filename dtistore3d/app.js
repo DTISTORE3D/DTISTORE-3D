@@ -49,9 +49,10 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function initApp() {
+    // 1. Carga inmediata de tasas en vivo (ve.dolarapi.com) para que nunca se quede en "Cargando..."
+    await loadFallbackRatesIfNeeded();
+
     if (!supabaseClient) {
-        const headerVal = document.getElementById('header-rate-value');
-        if (headerVal) headerVal.textContent = "Sin Supabase";
         showToast("Configura tu SUPABASE_URL en supabase-config.js", "error");
         return;
     }
@@ -76,6 +77,31 @@ async function initApp() {
 
     if (appState.isAdminLoggedIn) {
         syncLiveBCVRates(true);
+    }
+}
+
+async function loadFallbackRatesIfNeeded() {
+    const headerVal = document.getElementById('header-rate-value');
+    try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch('https://ve.dolarapi.com/v1/dolares', { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!res.ok) return;
+        const dolares = await res.json();
+        const liveRates = [];
+        const oficial = dolares.find(d => d.fuente === 'oficial');
+        const paralelo = dolares.find(d => d.fuente === 'paralelo');
+        if (oficial?.promedio) liveRates.push({ id: 'live-bcv', name: 'Tasa BCV', value: Number(oficial.promedio.toFixed(2)) });
+        if (paralelo?.promedio) liveRates.push({ id: 'live-paralelo', name: 'Tasa Paralelo', value: Number(paralelo.promedio.toFixed(2)) });
+        if (liveRates.length && !appState.rates.length) {
+            appState.rates = liveRates;
+            appState.selectedRateId = liveRates[0].id;
+            renderRateSelector();
+            updateAdminKPIs();
+        }
+    } catch (e) {
+        if (headerVal && !appState.rates.length) headerVal.textContent = "Sin red";
     }
 }
 
@@ -118,22 +144,24 @@ async function fetchRates() {
             .order('updated_at', { ascending: false });
 
         if (error) {
-            if (headerVal) headerVal.textContent = "Error tasa";
-            if (select) select.innerHTML = `<option value="">Error</option>`;
-            showToast("Error al cargar tasas: " + error.message, "error");
+            console.warn("Error Supabase tasas:", error.message);
+            if (!appState.rates.length && headerVal) headerVal.textContent = "Error tasa";
             return;
         }
 
-        appState.rates = data || [];
-        if (appState.rates.length > 0 && !appState.selectedRateId) {
-            appState.selectedRateId = appState.rates[0].id;
+        if (data && data.length > 0) {
+            appState.rates = data;
+            if (!appState.rates.some(r => String(r.id) === String(appState.selectedRateId))) {
+                appState.selectedRateId = appState.rates[0].id;
+            }
         }
         renderRateSelector();
         renderAdminRates();
         updateAdminKPIs();
     } catch (err) {
-        if (headerVal) headerVal.textContent = "Sin conexión";
-        showToast("No se pudo conectar a Supabase: " + err.message, "error");
+        console.warn("No se pudo conectar a Supabase:", err.message);
+        if (!appState.rates.length && headerVal) headerVal.textContent = "Sin conexión";
+        if (!appState.rates.length && select) select.innerHTML = `<option value="">Sin tasas</option>`;
     }
 }
 
@@ -985,122 +1013,4 @@ function setupEventListeners() {
             await fetchSales();
         }
     });
-}
-
-// ============================================================================
-// FUNCIONES AUXILIARES DE TASAS, CONVERSIÓN Y SINCRONIZACIÓN
-// ============================================================================
-function getActiveRate() {
-    if (!appState.rates || appState.rates.length === 0) {
-        return { id: null, name: 'Referencia', value: 1 };
-    }
-    return appState.rates.find(r => r.id === appState.selectedRateId) || appState.rates[0];
-}
-
-function formatVES(usdAmount) {
-    const rate = getActiveRate();
-    const total = Number(usdAmount || 0) * Number(rate.value || 1);
-    return total.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function renderRateSelector() {
-    const select = document.getElementById('currency-rate-selector');
-    const headerVal = document.getElementById('header-rate-value');
-    const active = getActiveRate();
-
-    if (select) {
-        if (!appState.rates.length) {
-            select.innerHTML = `<option value="">Sin tasas</option>`;
-        } else {
-            select.innerHTML = appState.rates.map(r =>
-                `<option value="${r.id}" ${r.id === active.id ? 'selected' : ''}>${r.name} (${Number(r.value).toFixed(2)} Bs.)</option>`
-            ).join('');
-        }
-    }
-
-    if (headerVal) {
-        headerVal.textContent = appState.rates.length
-            ? `1 $ = ${Number(active.value).toFixed(2)} Bs.`
-            : 'Sin tasas';
-    }
-}
-
-async function fetchColors() {
-    try {
-        const { data, error } = await supabaseClient
-            .from('stock_colores')
-            .select('*')
-            .order('created_at', { ascending: false });
-        if (!error) {
-            appState.colors = data || [];
-            renderAdminColors();
-            populateQuoteColors();
-            updateAdminKPIs();
-        }
-    } catch (e) {
-        console.warn("Error cargando colores:", e);
-    }
-}
-
-async function fetchProducts() {
-    try {
-        const { data, error } = await supabaseClient
-            .from('productos')
-            .select('*')
-            .order('created_at', { ascending: false });
-        if (!error) {
-            appState.products = data || [];
-            renderProductsGrid();
-            renderAdminProducts();
-            populateQuoteColors();
-            updateAdminKPIs();
-        }
-    } catch (e) {
-        console.warn("Error cargando productos:", e);
-    }
-}
-
-async function fetchSales() {
-    try {
-        const { data, error } = await supabaseClient
-            .from('movimientos_caja')
-            .select('*')
-            .order('created_at', { ascending: false });
-        if (!error) {
-            appState.sales = data || [];
-            renderAdminSales();
-        }
-    } catch (e) {
-        console.warn("Error cargando ventas:", e);
-    }
-}
-
-async function syncLiveBCVRates(silent = false) {
-    const btn = document.getElementById('btn-sync-bcv');
-    if (btn && !silent) {
-        btn.disabled = true;
-        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Sincronizando...`;
-    }
-    try {
-        const res = await fetch('https://ve.dolarapi.com/v1/dolares');
-        const data = await res.json();
-        const oficial = data.find(d => d.fuente === 'oficial');
-        const paralelo = data.find(d => d.fuente === 'paralelo');
-
-        if (oficial && oficial.promedio) {
-            await upsertRateByName('Tasa BCV', Number(oficial.promedio.toFixed(2)));
-        }
-        if (paralelo && paralelo.promedio) {
-            await upsertRateByName('Tasa Paralelo', Number(paralelo.promedio.toFixed(2)));
-        }
-        await fetchRates();
-        if (!silent) showToast("Tasas BCV y Paralelo actualizadas en vivo");
-    } catch (err) {
-        if (!silent) showToast("No se pudo sincronizar BCV: " + err.message, "error");
-    } finally {
-        if (btn && !silent) {
-            btn.disabled = false;
-            btn.innerHTML = `<i class="fa-solid fa-rotate"></i> Sync BCV`;
-        }
-    }
 }
