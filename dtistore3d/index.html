@@ -1,519 +1,1016 @@
-<!DOCTYPE html>
-<html lang="es" class="dark scroll-smooth">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DTI.STORE3D | De tu imaginación 3D</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- SDK Oficial de Supabase -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
-    
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-                        display: ['"Space Grotesk"', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            bg: '#0F1115',
-                            surface: '#161920',
-                            card: '#1E222B',
-                            border: '#2A303C',
-                            cyan: '#00D2FF',
-                            yellow: '#FFD000',
-                        }
-                    }
-                }
+// ============================================================================
+// APP.JS - LÓGICA COMPLETA DE DTI.STORE3D (SUPABASE + VERCEL GEMINI API)
+// ============================================================================
+
+const CATEGORIES = [
+    { name: "Todos", icon: "fa-border-all" },
+    { name: "Uñas, Manicura y Belleza", icon: "fa-wand-magic-sparkles" },
+    { name: "Playa, Verano y Piscina", icon: "fa-umbrella-beach" },
+    { name: "Decoración de Cuarto", icon: "fa-bed" },
+    { name: "Decoración de Sala", icon: "fa-couch" },
+    { name: "Decoración de Baño", icon: "fa-bath" },
+    { name: "Posa Teléfonos y Tablets", icon: "fa-mobile-screen-button" },
+    { name: "Posa Mandos y Gaming", icon: "fa-gamepad" },
+    { name: "Lámparas y Litofanías", icon: "fa-lightbulb" },
+    { name: "Coleccionables y Figuras", icon: "fa-dragon" },
+    { name: "Juguetes Sensoriales y Fidgets", icon: "fa-shapes" },
+    { name: "Oficina y Estudio", icon: "fa-laptop" },
+    { name: "Cocina, Café y Bar", icon: "fa-mug-hot" },
+    { name: "Llaveros y Accesorios", icon: "fa-key" },
+    { name: "Macetas y Jardín", icon: "fa-seedling" },
+    { name: "Repuestos y Piezas Técnicas", icon: "fa-gears" },
+    { name: "Mascotas y Accesorios", icon: "fa-paw" },
+    { name: "Eventos y Personalizados", icon: "fa-gift" }
+];
+
+let appState = {
+    whatsappNumber: "584128920723",
+    rates: [],
+    selectedRateId: null,
+    colors: [],
+    products: [],
+    sales: [],
+    selectedCategory: "Todos",
+    searchQuery: "",
+    isAdminLoggedIn: false,
+    modalSelectedColor: null,
+    uploadedImageUrls: [],
+    quoteImageBase64: null,
+    quoteImageMime: null,
+    lastQuoteSummary: "",
+    chatHistory: []
+};
+ 
+document.addEventListener('DOMContentLoaded', () => {
+    renderCategoryFilters();
+    populateProductCategorySelect();
+    setupEventListeners();
+    initApp();
+});
+
+async function initApp() {
+    // 1. Carga inmediata de tasas en vivo (ve.dolarapi.com) para que nunca se quede en "Cargando..."
+    await loadFallbackRatesIfNeeded();
+
+    if (!supabaseClient) {
+        showToast("Configura tu SUPABASE_URL en supabase-config.js", "error");
+        return;
+    }
+
+    try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        appState.isAdminLoggedIn = !!session;
+        updateAdminHeaderLabel();
+    } catch (e) {
+        console.warn("Sesión no disponible:", e);
+    }
+
+    await Promise.allSettled([
+        fetchConfig(),
+        fetchRates(),
+        fetchColors(),
+        fetchProducts()
+    ]);
+
+    populateQuoteColors();
+    renderProductsGrid();
+
+    if (appState.isAdminLoggedIn) {
+        syncLiveBCVRates(true);
+    }
+}
+
+async function loadFallbackRatesIfNeeded() {
+    const headerVal = document.getElementById('header-rate-value');
+    try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch('https://ve.dolarapi.com/v1/dolares', { signal: controller.signal });
+        clearTimeout(timeout);
+        if (!res.ok) return;
+        const dolares = await res.json();
+        const liveRates = [];
+        const oficial = dolares.find(d => d.fuente === 'oficial');
+        const paralelo = dolares.find(d => d.fuente === 'paralelo');
+        if (oficial?.promedio) liveRates.push({ id: 'live-bcv', name: 'Tasa BCV', value: Number(oficial.promedio.toFixed(2)) });
+        if (paralelo?.promedio) liveRates.push({ id: 'live-paralelo', name: 'Tasa Paralelo', value: Number(paralelo.promedio.toFixed(2)) });
+        if (liveRates.length && !appState.rates.length) {
+            appState.rates = liveRates;
+            appState.selectedRateId = liveRates[0].id;
+            renderRateSelector();
+            updateAdminKPIs();
+        }
+    } catch (e) {
+        if (headerVal && !appState.rates.length) headerVal.textContent = "Sin red";
+    }
+}
+
+function updateAdminHeaderLabel() {
+    const label = document.getElementById('admin-btn-label');
+    if (label) label.textContent = appState.isAdminLoggedIn ? "Panel Admin (Activo)" : "Acceso Admin";
+}
+
+function showToast(msg, type = 'success') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const toast = document.createElement('div');
+    const colorClass = type === 'error'
+        ? 'bg-red-950/90 border-red-500/60 text-red-100'
+        : 'bg-brand-card/95 border-brand-cyan/60 text-white';
+    toast.className = `pointer-events-auto border ${colorClass} px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium shadow-2xl backdrop-blur-md transition-all`;
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+    }, 3500);
+}
+
+async function fetchConfig() {
+    const { data } = await supabaseClient.from('config_tienda').select('*').eq('id', 1).maybeSingle();
+    if (data && data.whatsapp_number) {
+        appState.whatsappNumber = data.whatsapp_number;
+    }
+}
+
+async function fetchRates() {
+    const headerVal = document.getElementById('header-rate-value');
+    const select = document.getElementById('currency-rate-selector');
+
+    try {
+        const { data, error } = await supabaseClient
+            .from('tasas_cambio')
+            .select('*')
+            .order('updated_at', { ascending: false });
+
+        if (error) {
+            console.warn("Error Supabase tasas:", error.message);
+            if (!appState.rates.length && headerVal) headerVal.textContent = "Error tasa";
+            return;
+        }
+
+        if (data && data.length > 0) {
+            appState.rates = data;
+            if (!appState.rates.some(r => String(r.id) === String(appState.selectedRateId))) {
+                appState.selectedRateId = appState.rates[0].id;
             }
         }
-    </script>
-</head>
-<body class="bg-brand-bg text-gray-100 font-sans antialiased selection:bg-brand-cyan selection:text-brand-bg min-h-screen flex flex-col">
+        renderRateSelector();
+        renderAdminRates();
+        updateAdminKPIs();
+    } catch (err) {
+        console.warn("No se pudo conectar a Supabase:", err.message);
+        if (!appState.rates.length && headerVal) headerVal.textContent = "Sin conexión";
+        if (!appState.rates.length && select) select.innerHTML = `<option value="">Sin tasas</option>`;
+    }
+}
 
-    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+function getActiveRate() {
+    if (!appState.rates.length) return { id: null, name: 'BCV', value: 1 };
+    return appState.rates.find(r => String(r.id) === String(appState.selectedRateId)) || appState.rates[0];
+}
 
-    <!-- Barra Superior Fabricación Bajo Demanda -->
-    <div class="bg-gradient-to-r from-brand-cyan/20 via-brand-surface to-brand-yellow/20 border-b border-brand-border text-xs sm:text-sm py-2 px-4 text-center">
-        <span class="inline-flex items-center gap-2 font-medium text-gray-200">
-            <span class="w-2 h-2 rounded-full bg-brand-yellow animate-ping"></span>
-            <span><strong class="text-brand-yellow">FABRICACIÓN BAJO PEDIDO:</strong> Ninguna pieza está en stock prefabricado. Imprimimos tu pieza exclusivamente al confirmar tu compra.</span>
-        </span>
-    </div>
+function formatVES(usd) {
+    const rate = Number(getActiveRate().value || 1);
+    return (Number(usd || 0) * rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
-    <!-- Header -->
-    <header class="sticky top-0 z-40 glass-header border-b border-brand-border">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-3">
-            <a href="#" class="flex items-center gap-2 sm:gap-3 group shrink-0">
-                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-brand-cyan to-blue-600 flex items-center justify-center text-brand-bg font-display font-bold text-lg sm:text-xl shadow-lg group-hover:scale-105 transition-transform">
-                    <i class="fa-solid fa-cubes"></i>
-                </div>
-                <div>
-                    <span class="font-display font-bold text-base sm:text-xl tracking-tight text-white block leading-none">
-                        DTI<span class="text-brand-cyan">.STORE3D</span>
+function renderRateSelector() {
+    const select = document.getElementById('currency-rate-selector');
+    const headerVal = document.getElementById('header-rate-value');
+    if (!appState.rates.length) {
+        if (headerVal) headerVal.textContent = "Sin tasas";
+        if (select) select.innerHTML = `<option value="">Sin tasas</option>`;
+        return;
+    }
+
+    const active = getActiveRate();
+    if (headerVal) headerVal.textContent = `1 $ = ${Number(active.value).toFixed(2)} Bs.`;
+    if (select) {
+        select.innerHTML = appState.rates.map(r =>
+            `<option value="${r.id}" ${String(r.id) === String(active.id) ? 'selected' : ''}>${r.name} (${Number(r.value).toFixed(2)} Bs.)</option>`
+        ).join('');
+    }
+}
+
+async function fetchColors() {
+    const { data, error } = await supabaseClient.from('stock_colores').select('*').order('name');
+    if (!error) {
+        appState.colors = data || [];
+        renderAdminColors();
+        populateQuoteColors();
+        updateAdminKPIs();
+    }
+}
+
+async function fetchProducts() {
+    const { data, error } = await supabaseClient.from('productos').select('*').order('created_at', { ascending: false });
+    if (!error) {
+        appState.products = data || [];
+        renderProductsGrid();
+        renderAdminProducts();
+        populateQuoteColors();
+        updateAdminKPIs();
+    }
+}
+
+async function fetchSales() {
+    const { data, error } = await supabaseClient.from('movimientos_caja').select('*').order('created_at', { ascending: false });
+    if (!error) {
+        appState.sales = data || [];
+        renderAdminSales();
+    }
+}
+
+async function syncLiveBCVRates(silent = false) {
+    try {
+        const res = await fetch('https://ve.dolarapi.com/v1/dolares');
+        if (!res.ok) return;
+        const dolares = await res.json();
+        const oficial = dolares.find(d => d.fuente === 'oficial');
+        const paralelo = dolares.find(d => d.fuente === 'paralelo');
+
+        if (oficial?.promedio) await upsertRateByName('Tasa BCV', Number(oficial.promedio.toFixed(2)));
+        if (paralelo?.promedio) await upsertRateByName('Tasa Paralelo', Number(paralelo.promedio.toFixed(2)));
+
+        await fetchRates();
+        if (!silent) showToast("Tasas BCV / Paralelo sincronizadas en vivo");
+    } catch (e) {
+        if (!silent) showToast("No se pudo sincronizar BCV: " + e.message, "error");
+    }
+}
+
+async function upsertRateByName(name, value) {
+    const existing = appState.rates.find(r => r.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+        await supabaseClient.from('tasas_cambio').update({ value, updated_at: new Date().toISOString() }).eq('id', existing.id);
+    } else {
+        await supabaseClient.from('tasas_cambio').insert([{ name, value, updated_at: new Date().toISOString() }]);
+    }
+}
+
+async function updateRateDB(id, newValue) {
+    const val = parseFloat(newValue);
+    if (isNaN(val) || val <= 0) return;
+    const { error } = await supabaseClient
+        .from('tasas_cambio')
+        .update({ value: val, updated_at: new Date().toISOString() })
+        .eq('id', id);
+
+    if (error) {
+        showToast("Error al actualizar tasa: " + error.message, "error");
+    } else {
+        showToast("Tasa actualizada");
+        await fetchRates();
+    }
+}
+
+async function deleteRateDB(id) {
+    const { error } = await supabaseClient.from('tasas_cambio').delete().eq('id', id);
+    if (error) {
+        showToast("Error al eliminar tasa: " + error.message, "error");
+    } else {
+        if (appState.selectedRateId === id) appState.selectedRateId = null;
+        showToast("Tasa eliminada");
+        await fetchRates();
+    }
+}
+
+async function saveWhatsAppConfig() {
+    const input = document.getElementById('admin-whatsapp-input');
+    if (!input) return;
+    let clean = input.value.replace(/\D/g, '');
+    if (clean.startsWith('04')) clean = '58' + clean.substring(1);
+    if (!clean) {
+        showToast("Ingresa un número válido", "error");
+        return;
+    }
+
+    const { error } = await supabaseClient
+        .from('config_tienda')
+        .upsert({ id: 1, whatsapp_number: clean, updated_at: new Date().toISOString() });
+
+    if (error) {
+        showToast("Error al guardar WhatsApp: " + error.message, "error");
+    } else {
+        appState.whatsappNumber = clean;
+        input.value = clean;
+        updateAdminKPIs();
+        showToast("WhatsApp guardado en Supabase: " + clean);
+    }
+}
+
+function renderCategoryFilters() {
+    const container = document.getElementById('category-filters');
+    const countLabel = document.getElementById('category-count-label');
+    if (countLabel) countLabel.textContent = CATEGORIES.length - 1;
+    if (!container) return;
+
+    container.innerHTML = CATEGORIES.map(cat => {
+        const active = appState.selectedCategory === cat.name;
+        return `
+            <button onclick="selectCategory('${cat.name.replace(/'/g, "\\'")}')"
+                class="flex items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border
+                ${active
+                    ? 'bg-brand-cyan text-brand-bg border-brand-cyan shadow-lg'
+                    : 'bg-brand-card text-gray-300 border-brand-border hover:border-brand-cyan/50 hover:text-white'}">
+                <i class="fa-solid ${cat.icon}"></i>
+                <span>${cat.name}</span>
+            </button>
+        `;
+    }).join('');
+}
+
+function selectCategory(catName) {
+    appState.selectedCategory = catName;
+    renderCategoryFilters();
+    renderProductsGrid();
+}
+
+function populateProductCategorySelect() {
+    const sel = document.getElementById('prod-category');
+    if (!sel) return;
+    sel.innerHTML = CATEGORIES.filter(c => c.name !== "Todos").map(c =>
+        `<option value="${c.name}">${c.name}</option>`
+    ).join('');
+}
+
+function renderProductsGrid() {
+    const grid = document.getElementById('products-grid');
+    const empty = document.getElementById('empty-state');
+    if (!grid) return;
+
+    const filtered = appState.products.filter(p => {
+        const matchCat = appState.selectedCategory === "Todos" || p.category === appState.selectedCategory;
+        const q = appState.searchQuery.toLowerCase();
+        const matchSearch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q);
+        return matchCat && matchSearch;
+    });
+
+    if (filtered.length === 0) {
+        grid.innerHTML = '';
+        if (empty) empty.classList.remove('hidden');
+        return;
+    }
+
+    if (empty) empty.classList.add('hidden');
+    grid.innerHTML = filtered.map(p => {
+        const img = (p.images && p.images[0]) ? p.images[0] : 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
+        const delivery = p.delivery_time || 'Bajo pedido';
+        return `
+            <article onclick="openProductModal('${p.id}')" class="group bg-brand-card border border-brand-border hover:border-brand-cyan/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all hover:-translate-y-1 shadow-xl">
+                <div class="relative aspect-square overflow-hidden bg-brand-surface">
+                    <img src="${img}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    <span class="absolute top-3 left-3 bg-black/75 backdrop-blur-sm border border-brand-yellow/40 text-brand-yellow text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
+                        <i class="fa-regular fa-clock"></i> ${delivery}
                     </span>
-                    <span class="text-[9px] sm:text-xs text-gray-400 tracking-wider uppercase font-medium">De tu imaginación 3D</span>
                 </div>
-            </a>
-
-            <div class="flex items-center gap-1.5 sm:gap-4 min-w-0">
-                <div class="bg-brand-card border border-brand-border rounded-xl px-2 py-1 sm:px-3 sm:py-2 flex items-center gap-2 max-w-full">
-                    <div class="flex flex-col text-right leading-tight">
-                        <span class="hidden sm:block text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Tasa Referencia</span>
-                        <span id="header-rate-value" class="text-[10px] sm:text-xs font-bold text-brand-cyan whitespace-nowrap">Cargando...</span>
+                <div class="p-4 flex flex-col flex-grow gap-2">
+                    <span class="text-[10px] uppercase tracking-wider text-brand-cyan font-semibold">${p.category}</span>
+                    <h3 class="font-display font-bold text-white text-base leading-snug line-clamp-1">${p.name}</h3>
+                    <p class="text-xs text-gray-400 line-clamp-3 leading-relaxed">${p.description || ''}</p>
+                    <div class="flex items-center gap-1.5 text-[11px] text-amber-300/90 mt-auto pt-1">
+                        <i class="fa-solid fa-truck-fast"></i>
+                        <span>Impresión + entrega: <strong>${delivery}</strong></span>
                     </div>
-                    <select id="currency-rate-selector" aria-label="Seleccionar tasa de cambio" class="bg-brand-surface text-white text-[10px] sm:text-sm font-semibold rounded-lg px-1.5 sm:px-2.5 py-1 sm:py-1.5 border border-brand-border focus:outline-none focus:border-brand-cyan cursor-pointer max-w-[110px] sm:max-w-none"></select>
+                    <div class="flex items-end justify-between border-t border-brand-border pt-3 mt-1">
+                        <div>
+                            <span class="font-display font-bold text-lg text-white">$${Number(p.price_usd).toFixed(2)}</span>
+                            <span class="block text-[11px] font-semibold text-brand-cyan">${formatVES(p.price_usd)} Bs.</span>
+                        </div>
+                        <span class="bg-brand-cyan/15 text-brand-cyan text-xs font-bold px-3 py-1.5 rounded-lg group-hover:bg-brand-cyan group-hover:text-brand-bg transition-all">Ver pieza</span>
+                    </div>
                 </div>
+            </article>
+        `;
+    }).join('');
+}
 
-                <button onclick="openCustomOrderWhatsApp()" class="hidden sm:inline-flex items-center gap-2 bg-brand-yellow hover:bg-yellow-400 text-brand-bg font-bold text-sm px-4 py-2.5 rounded-xl transition-all glow-yellow cursor-pointer shrink-0">
-                    <i class="fa-brands fa-whatsapp text-lg"></i>
-                    <span>Cotizar Idea 3D</span>
-                </button>
-            </div>
+function openProductModal(id) {
+    const p = appState.products.find(x => x.id === id);
+    if (!p) return;
+    const modal = document.getElementById('product-modal');
+    const content = document.getElementById('product-modal-content');
+    const colors = (p.colors && p.colors.length) ? p.colors : appState.colors.map(c => c.name);
+    if (!colors.some(c => c.toLowerCase().includes('multicolor'))) {
+        colors.push('Múltiples Colores / Multicolor');
+    }
+    appState.modalSelectedColor = colors[0] || 'A convenir';
+
+    const mainImg = (p.images && p.images[0]) ? p.images[0] : 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
+    const delivery = p.delivery_time || 'A convenir';
+
+    content.innerHTML = `
+        <div class="bg-brand-bg p-4 flex flex-col gap-3">
+            <img id="modal-main-img" src="${mainImg}" alt="${p.name}" class="w-full aspect-square object-cover rounded-xl border border-brand-border">
+            ${(p.images && p.images.length > 1) ? `
+                <div class="flex gap-2 overflow-x-auto pb-1">
+                    ${p.images.map(u => `<img src="${u}" onclick="document.getElementById('modal-main-img').src='${u}'" class="w-16 h-16 object-cover rounded-lg border border-brand-border hover:border-brand-cyan cursor-pointer">`).join('')}
+                </div>` : ''}
         </div>
-    </header>
-
-    <!-- Main -->
-    <main class="flex-grow">
-        <!-- Hero -->
-        <section class="relative overflow-hidden border-b border-brand-border bg-brand-surface/50">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 relative z-10">
-                <div class="max-w-3xl">
-                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-card border border-brand-cyan/30 text-brand-cyan text-xs font-semibold mb-6">
-                        <i class="fa-solid fa-layer-group"></i>
-                        <span>Estudio de Impresión 3D Personalizada en Venezuela</span>
-                    </div>
-                    <h1 class="font-display font-bold text-4xl sm:text-5xl lg:text-6xl text-white tracking-tight leading-[1.1] mb-5">
-                        De tu imaginación <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-cyan to-brand-yellow">al mundo real en 3D</span>
-                    </h1>
-                    <p class="text-gray-300 text-base sm:text-lg leading-relaxed mb-8 max-w-2xl">
-                        Coleccionables, lámparas diorama, organizadores de uñas, accesorios de playa y piezas técnicas. <strong class="text-white">Cada pieza se imprime desde cero exclusivamente para ti</strong> al confirmar tu pedido.
-                    </p>
-                    <div class="flex flex-wrap items-center gap-3 sm:gap-4">
-                        <a href="#catalogo" class="w-full sm:w-auto text-center bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-bold px-6 py-3.5 rounded-xl transition-all glow-cyan flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-grid-2"></i>
-                            <span>Explorar Catálogo</span>
-                        </a>
-                        <button onclick="openQuoteModal()" class="w-full sm:w-auto bg-brand-yellow hover:bg-yellow-400 text-brand-bg font-bold px-6 py-3.5 rounded-xl transition-all glow-yellow flex items-center justify-center gap-2 cursor-pointer">
-                            <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
-                            <span>Cotizar con IA (Imagen)</span>
-                        </button>
-                        <button onclick="openCustomOrderWhatsApp()" class="w-full sm:w-auto bg-brand-card hover:bg-brand-border text-white border border-brand-border font-semibold px-6 py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer">
-                            <i class="fa-brands fa-whatsapp text-green-400 text-lg"></i>
-                            <span>Pedir Diseño Personalizado</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Catálogo -->
-        <section id="catalogo" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
-                <div>
-                    <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">Catálogo de Impresiones 3D</h2>
-                    <p class="text-sm text-gray-400 mt-1">Elige una pieza para seleccionar tu color en stock, ver el tiempo hábil y terminar tu compra en WhatsApp.</p>
-                </div>
-                <div class="relative w-full lg:w-80">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                    <input type="text" id="search-input" placeholder="Buscar por nombre o categoría..." class="w-full bg-brand-card border border-brand-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-cyan">
-                </div>
-            </div>
-
-            <!-- Categorías -->
-            <div class="mb-8">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">Categorías (<span id="category-count-label">0</span>)</span>
-                </div>
-                <div id="category-filters" class="flex items-center gap-2 overflow-x-auto pb-3 scroll-smooth"></div>
-            </div>
-
-            <!-- Grid Productos -->
-            <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
-
-            <!-- Empty State -->
-            <div id="empty-state" class="hidden text-center py-16 bg-brand-card/40 border border-brand-border rounded-2xl">
-                <i class="fa-solid fa-box-open text-4xl text-gray-500 mb-3"></i>
-                <h3 class="font-display font-bold text-lg text-white">No encontramos piezas en esta categoría</h3>
-                <button onclick="openCustomOrderWhatsApp()" class="mt-4 inline-flex items-center gap-2 bg-brand-cyan text-brand-bg font-bold text-sm px-5 py-2.5 rounded-xl cursor-pointer">
-                    <i class="fa-brands fa-whatsapp"></i> Cotizar diseño personalizado
-                </button>
-            </div>
-        </section>
-    </main>
-
-    <!-- Footer -->
-    <footer class="bg-brand-surface border-t border-brand-border mt-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div class="p-6 flex flex-col gap-4">
             <div>
-                <span class="font-display font-bold text-xl text-white">DTI<span class="text-brand-cyan">.STORE3D</span></span>
-                <p class="text-xs text-gray-400 mt-1">De tu imaginación 3D • Fabricación bajo demanda en Venezuela.</p>
+                <span class="text-xs uppercase tracking-wider text-brand-cyan font-bold">${p.category}</span>
+                <h2 class="font-display font-bold text-2xl text-white mt-1">${p.name}</h2>
             </div>
-            <div class="flex items-center gap-4 text-sm text-gray-400">
-                <button onclick="openCustomOrderWhatsApp()" class="hover:text-brand-cyan flex items-center gap-1.5 cursor-pointer">
-                    <i class="fa-brands fa-whatsapp text-green-400"></i> WhatsApp Directo
-                </button>
-                <span>•</span>
-                <button onclick="openAdminModal()" class="text-gray-500 hover:text-brand-yellow flex items-center gap-1.5 text-xs cursor-pointer">
-                    <i class="fa-solid fa-lock"></i>
-                    <span id="admin-btn-label">Acceso Admin</span>
-                </button>
-            </div>
-        </div>
-    </footer>
 
-    <!-- Modal Producto -->
-    <div id="product-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
-        <div class="min-h-full flex items-center justify-center">
-            <div class="bg-brand-surface border border-brand-border rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl relative">
-                <button onclick="closeProductModal()" class="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-brand-card/90 text-gray-300 hover:text-white border border-brand-border flex items-center justify-center cursor-pointer">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-                <div id="product-modal-content" class="grid grid-cols-1 lg:grid-cols-2"></div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Cotizador 3D con IA (Gemini Vision) -->
-    <div id="quote-modal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md overflow-y-auto p-3 sm:p-6">
-        <div class="min-h-full flex items-center justify-center">
-            <div class="bg-brand-surface border border-brand-cyan/40 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl relative">
-                <div class="px-6 py-4 bg-brand-card border-b border-brand-border flex items-center justify-between">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 rounded-xl bg-brand-cyan/20 text-brand-cyan flex items-center justify-center">
-                            <i class="fa-solid fa-wand-magic-sparkles"></i>
-                        </div>
-                        <div>
-                            <h3 class="font-display font-bold text-white text-base sm:text-lg leading-tight">Cotizador Inteligente 3D</h3>
-                            <span class="text-[11px] text-gray-400">Estimado realista para Venezuela (tiempo y margen eléctrico)</span>
-                        </div>
-                    </div>
-                    <button onclick="closeQuoteModal()" class="w-9 h-9 rounded-lg bg-brand-surface text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
+            <div class="bg-brand-card border border-brand-border rounded-xl p-3 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] uppercase text-gray-400 font-semibold block">Precio USD</span>
+                    <span class="font-display font-bold text-2xl text-white">$${Number(p.price_usd).toFixed(2)}</span>
                 </div>
+                <div class="text-right">
+                    <span class="text-[10px] uppercase text-gray-400 font-semibold block">${getActiveRate().name}</span>
+                    <span class="font-display font-bold text-lg text-brand-cyan">${formatVES(p.price_usd)} Bs.</span>
+                </div>
+            </div>
 
-                <div class="p-5 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-                    <form id="ai-quote-form" class="space-y-4">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">1. Sube una imagen de referencia o boceto (opcional)</label>
-                            <label class="flex flex-col items-center justify-center border-2 border-dashed border-brand-border hover:border-brand-cyan/60 rounded-xl p-4 cursor-pointer bg-brand-card/50 transition-all">
-                                <i class="fa-solid fa-cloud-arrow-up text-2xl text-brand-cyan mb-1.5"></i>
-                                <span id="quote-file-label" class="text-xs text-gray-300">Toca aquí para subir foto desde tu teléfono o PC</span>
-                                <input type="file" id="quote-image-input" accept="image/*" class="hidden" onchange="previewQuoteImage(event)">
-                            </label>
-                            <img id="quote-image-preview" class="hidden mt-2 w-32 h-32 object-cover rounded-xl border border-brand-border mx-auto">
-                        </div>
+            <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-xs text-amber-200 flex items-start gap-2">
+                <i class="fa-regular fa-clock mt-0.5 text-brand-yellow"></i>
+                <span><strong>Tiempo estimado: ${delivery}.</strong> Incluye impresión bajo pedido, acabado y entrega.</span>
+            </div>
 
-                        <div>
-                            <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">2. Describe tu pieza y para qué la usarás</label>
-                            <textarea id="quote-desc" rows="3" required placeholder="Ej: Este es el logo de mi empresa, lo quiero como llavero de 6 cm para regalar a clientes, ¿cuánto sería un aproximado?" class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-cyan"></textarea>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">3. Tamaño aproximado</label>
-                                <select id="quote-size" class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
-                                    <option value="Pequeño (5 a 10 cm)">Pequeño (5 a 10 cm)</option>
-                                    <option value="Mediano (10 a 20 cm)" selected>Mediano (10 a 20 cm)</option>
-                                    <option value="Grande (20 a 30 cm)">Grande (20 a 30 cm)</option>
-                                    <option value="Extra Grande (+30 cm / por partes)">Extra Grande (+30 cm / por partes)</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">4. Color deseado</label>
-                                <select id="quote-color" class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan"></select>
-                            </div>
-                        </div>
-
-                        <button type="submit" id="btn-submit-quote" class="w-full bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-display font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all glow-cyan cursor-pointer">
-                            <i class="fa-solid fa-sparkles"></i> Calcular Cotización con IA
+            <div>
+                <span class="text-xs font-bold uppercase text-gray-300 block mb-2">Color disponible</span>
+                <div class="flex flex-wrap gap-2">
+                    ${colors.map((c, idx) => `
+                        <button type="button" onclick="selectModalColor(this, '${c.replace(/'/g, "\\'")}')"
+                            class="modal-color-btn px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer
+                            ${idx === 0 ? 'bg-brand-cyan text-brand-bg border-brand-cyan' : 'bg-brand-card text-gray-300 border-brand-border'}">
+                            ${c}
                         </button>
-                    </form>
-
-                    <!-- Resultado IA -->
-                    <div id="quote-result-box" class="hidden bg-brand-card border border-brand-yellow/40 rounded-2xl p-4 space-y-3">
-                        <div class="flex items-center justify-between border-b border-brand-border pb-2">
-                            <span class="font-display font-bold text-sm text-brand-yellow"><i class="fa-solid fa-robot mr-1.5"></i> Estimado de DTI.STORE3D IA</span>
-                        </div>
-                        <div id="quote-result-text" class="text-xs sm:text-sm text-gray-200 leading-relaxed whitespace-pre-line max-h-60 overflow-y-auto pr-2"></div>
-                        <button type="button" onclick="sendQuoteToWhatsApp()" class="w-full bg-green-500 hover:bg-green-400 text-brand-bg font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer">
-                            <i class="fa-brands fa-whatsapp text-lg"></i> Enviar esta cotización a WhatsApp
-                        </button>
-                    </div>
+                    `).join('')}
                 </div>
             </div>
+
+            <div class="text-xs sm:text-sm text-gray-300 leading-relaxed whitespace-pre-line border-t border-brand-border pt-3">${p.description || ''}</div>
+
+            <button onclick="orderProductWhatsApp('${p.id}')" class="mt-auto w-full bg-green-500 hover:bg-green-400 text-brand-bg font-display font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all">
+                <i class="fa-brands fa-whatsapp text-xl"></i> Comprar por WhatsApp
+            </button>
         </div>
-    </div>
+    `;
 
-    <!-- Modal Admin -->
-    <div id="admin-modal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md overflow-y-auto p-3 sm:p-6">
-        <div class="min-h-full flex items-center justify-center">
-            <div class="bg-brand-surface border border-brand-border rounded-2xl max-w-5xl w-full overflow-hidden shadow-2xl relative">
-                <div class="px-6 py-4 bg-brand-card border-b border-brand-border flex items-center justify-between">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-8 h-8 rounded-lg bg-brand-yellow/20 text-brand-yellow flex items-center justify-center">
-                            <i class="fa-solid fa-shield-halved"></i>
-                        </div>
-                        <h3 class="font-display font-bold text-white text-base sm:text-lg">Panel Administrativo • DTI.STORE3D</h3>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button id="admin-logout-btn" onclick="adminLogout()" class="hidden text-xs bg-red-500/10 text-red-400 border border-red-500/30 px-3 py-1.5 rounded-lg font-semibold cursor-pointer">Salir</button>
-                        <button onclick="closeAdminModal()" class="w-9 h-9 rounded-lg bg-brand-surface text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
-                            <i class="fa-solid fa-xmark"></i>
-                        </button>
-                    </div>
-                </div>
+    modal.classList.remove('hidden');
+}
 
-                <!-- Login Admin -->
-                <div id="admin-login-view" class="p-6 sm:p-10 max-w-md mx-auto">
-                    <form id="admin-login-form" class="space-y-4">
-                        <h4 class="font-display font-bold text-xl text-white text-center">Acceso Exclusivo Administrador</h4>
-                        <div>
-                            <label class="block text-xs font-semibold text-gray-300 mb-1">Correo Electrónico</label>
-                            <input type="email" id="admin-email" required class="w-full bg-brand-card border border-brand-border rounded-xl px-4 py-3 text-sm text-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-gray-300 mb-1">Contraseña</label>
-                            <input type="password" id="admin-password" required class="w-full bg-brand-card border border-brand-border rounded-xl px-4 py-3 text-sm text-white">
-                        </div>
-                        <button type="submit" class="w-full bg-brand-cyan text-brand-bg font-bold py-3 rounded-xl cursor-pointer">Iniciar Sesión</button>
-                    </form>
-                </div>
+function selectModalColor(btn, color) {
+    appState.modalSelectedColor = color;
+    document.querySelectorAll('.modal-color-btn').forEach(b => {
+        b.classList.remove('bg-brand-cyan', 'text-brand-bg', 'border-brand-cyan');
+        b.classList.add('bg-brand-card', 'text-gray-300', 'border-brand-border');
+    });
+    btn.classList.remove('bg-brand-card', 'text-gray-300', 'border-brand-border');
+    btn.classList.add('bg-brand-cyan', 'text-brand-bg', 'border-brand-cyan');
+}
 
-                <!-- Dashboard Admin -->
-                <div id="admin-dashboard-view" class="hidden p-4 sm:p-6 space-y-6 max-h-[82vh] overflow-y-auto">
-                    <!-- Resumen Rápido (KPIs) -->
-                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                        <div class="bg-brand-card border border-brand-border rounded-2xl p-4">
-                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Productos</span>
-                            <span id="kpi-products-count" class="font-display font-bold text-2xl text-white mt-1 block">0</span>
-                        </div>
-                        <div class="bg-brand-card border border-brand-border rounded-2xl p-4">
-                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Colores Activos</span>
-                            <span id="kpi-colors-count" class="font-display font-bold text-2xl text-brand-cyan mt-1 block">0</span>
-                        </div>
-                        <div class="bg-brand-card border border-brand-border rounded-2xl p-4">
-                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Tasa Activa</span>
-                            <span id="kpi-active-rate" class="font-display font-bold text-xl text-brand-yellow mt-1 block">-- Bs.</span>
-                        </div>
-                        <div class="bg-brand-card border border-brand-border rounded-2xl p-4">
-                            <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">WhatsApp</span>
-                            <span id="kpi-whatsapp" class="font-display font-bold text-sm text-green-400 mt-2 block truncate">04128920723</span>
-                        </div>
-                    </div>
+function closeProductModal() {
+    document.getElementById('product-modal').classList.add('hidden');
+}
 
-                    <div class="flex flex-wrap gap-2 border-b border-brand-border pb-3">
-                        <button onclick="switchAdminTab('rates')" id="tab-btn-rates" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-cyan text-brand-bg cursor-pointer transition-all"><i class="fa-solid fa-coins mr-1.5"></i>Tasas & WhatsApp</button>
-                        <button onclick="switchAdminTab('colors')" id="tab-btn-colors" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-palette mr-1.5"></i>Stock de Colores</button>
-                        <button onclick="switchAdminTab('products')" id="tab-btn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-cubes mr-1.5"></i>Productos</button>
-                        <button onclick="switchAdminTab('sales')" id="tab-btn-sales" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-cash-register mr-1.5"></i>Ventas & Caja</button>
-                        <button onclick="switchAdminTab('reviews')" id="tab-btn-reviews" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all"><i class="fa-solid fa-star mr-1.5"></i>Reseñas</button>
-                    </div>
+function orderProductWhatsApp(id) {
+    const p = appState.products.find(x => x.id === id);
+    if (!p) return;
+    const msg = `¡Hola DTI.STORE3D! Quiero pedir:\n\n• *Pieza:* ${p.name}\n• *Color:* ${appState.modalSelectedColor}\n• *Precio:* $${Number(p.price_usd).toFixed(2)} (${formatVES(p.price_usd)} Bs. a ${getActiveRate().name})\n• *Tiempo estimado:* ${p.delivery_time}`;
+    window.open(`https://wa.me/${appState.whatsappNumber}?text=${encodeURIComponent(msg)}`, '_blank');
+}
 
-                    <!-- Tab Tasas -->
-                    <div id="admin-tab-rates" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <div class="bg-brand-card border border-brand-border rounded-2xl p-5 space-y-4">
-                            <div class="flex items-center justify-between gap-2">
-                                <div>
-                                    <h4 class="font-display font-bold text-white">Tasas de Cambio (Bs / USD)</h4>
-                                    <p class="text-[11px] text-gray-400">Edita manualmente o sincroniza con el BCV en vivo.</p>
-                                </div>
-                                <button onclick="syncLiveBCVRates()" id="btn-sync-bcv" class="bg-brand-cyan/15 hover:bg-brand-cyan/25 text-brand-cyan border border-brand-cyan/40 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-all">
-                                    <i class="fa-solid fa-rotate"></i> Sync BCV
-                                </button>
-                            </div>
-                            <div id="admin-rates-list" class="space-y-3"></div>
-                            <form id="add-rate-form" class="flex gap-2 pt-2 border-t border-brand-border">
-                                <input type="text" id="new-rate-name" placeholder="Nombre (ej. Tasa BCV)" required class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-cyan">
-                                <input type="number" step="0.01" id="new-rate-value" placeholder="Bs." required class="w-24 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-cyan">
-                                <button type="submit" class="bg-brand-yellow hover:bg-yellow-400 text-brand-bg font-bold text-xs px-3 py-2 rounded-xl cursor-pointer">Añadir</button>
-                            </form>
-                        </div>
-                        <div class="bg-brand-card border border-brand-border rounded-2xl p-5 flex flex-col justify-between gap-4">
-                            <div>
-                                <h4 class="font-display font-bold text-white mb-1">WhatsApp Oficial de Pedidos</h4>
-                                <p class="text-xs text-gray-400 mb-4">Se usa para recibir las compras del catálogo y cotizaciones. Formato internacional sin signos (ej. <strong class="text-white">584128920723</strong>).</p>
-                                <div class="flex gap-2">
-                                    <input type="text" id="admin-whatsapp-input" placeholder="584128920723" class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500">
-                                    <button onclick="saveWhatsAppConfig()" id="btn-save-wa" class="bg-green-500 hover:bg-green-400 text-brand-bg font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer transition-all">Guardar</button>
-                                </div>
-                            </div>
-                            <div class="bg-brand-surface/70 border border-brand-border rounded-xl p-3 text-[11px] text-gray-400 flex items-start gap-2">
-                                <i class="fa-solid fa-circle-info text-brand-cyan mt-0.5"></i>
-                                <span>Cada vez que guardes un cambio aquí, se almacena directamente en tu base de datos de <strong>Supabase</strong> para todos los visitantes.</span>
-                            </div>
-                        </div>
-                    </div>
+function openCustomOrderWhatsApp() {
+    const msg = "¡Hola DTI.STORE3D! Tengo una idea de impresión 3D personalizada y me gustaría cotizarla.";
+    window.open(`https://wa.me/${appState.whatsappNumber}?text=${encodeURIComponent(msg)}`, '_blank');
+}
 
-                    <!-- Tab Colores -->
-                    <div id="admin-tab-colors" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
-                        <div class="lg:col-span-5 bg-brand-card border border-brand-border rounded-2xl p-5">
-                            <h4 class="font-display font-bold text-white mb-3">Añadir Color al Taller</h4>
-                            <form id="add-stock-color-form" class="space-y-3">
-                                <input type="text" id="stock-color-name" required placeholder="Nombre (ej. Dorado Seda)" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white">
-                                <div class="grid grid-cols-2 gap-2">
-                                    <input type="color" id="stock-color-hex" value="#00D2FF" class="w-full h-10 rounded-xl bg-brand-surface border border-brand-border cursor-pointer">
-                                    <select id="stock-color-material" class="bg-brand-surface border border-brand-border rounded-xl px-3 text-sm text-white">
-                                        <option value="PLA+">PLA+</option>
-                                        <option value="PLA Silk">PLA Silk</option>
-                                        <option value="PETG">PETG</option>
-                                        <option value="Resina">Resina HD</option>
-                                        <option value="Múltiples Colores">Múltiples Colores</option>
-                                    </select>
-                                </div>
-                                <button type="submit" class="w-full bg-brand-cyan text-brand-bg font-bold py-2.5 rounded-xl cursor-pointer">Agregar Color</button>
-                            </form>
-                        </div>
-                        <div class="lg:col-span-7 bg-brand-card border border-brand-border rounded-2xl p-5">
-                            <h4 class="font-display font-bold text-white mb-3">Inventario de Colores</h4>
-                            <div id="admin-colors-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-                        </div>
-                    </div>
+function openQuoteModal() {
+    populateQuoteColors();
+    document.getElementById('quote-modal').classList.remove('hidden');
+}
 
-                    <!-- Tab Productos -->
-                    <div id="admin-tab-products" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
-                        <div class="lg:col-span-5 bg-brand-card border border-brand-border rounded-2xl p-5">
-                            <h4 id="product-form-title" class="font-display font-bold text-white mb-3">Publicar Producto 3D</h4>
-                            <form id="product-form" class="space-y-3">
-                                <input type="hidden" id="edit-product-id">
-                                <input type="text" id="prod-name" required placeholder="Nombre del producto" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
-                                <select id="prod-category" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white"></select>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <input type="number" step="0.01" id="prod-price" required placeholder="Precio USD" class="bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
-                                    <input type="text" id="prod-delivery" required placeholder="Ej. 2-3 días hábiles" class="bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
-                                </div>
-                                <div id="prod-colors-selector" class="flex flex-wrap gap-1.5 bg-brand-surface border border-brand-border rounded-xl p-2"></div>
-                                <textarea id="prod-desc" rows="3" required placeholder="Descripción técnica..." class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white"></textarea>
-                                <label class="block border-2 border-dashed border-brand-border rounded-xl p-3 text-center cursor-pointer text-xs text-gray-300">
-                                    <i class="fa-solid fa-camera text-brand-cyan mr-1"></i> Subir Fotos (Móvil o PC)
-                                    <input type="file" id="prod-images-input" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)">
-                                </label>
-                                <div id="upload-preview-grid" class="grid grid-cols-4 gap-2"></div>
-                                <button type="submit" class="w-full bg-brand-cyan text-brand-bg font-bold py-2.5 rounded-xl cursor-pointer">Guardar Producto</button>
-                            </form>
-                        </div>
-                        <div class="lg:col-span-7 bg-brand-card border border-brand-border rounded-2xl p-5">
-                            <h4 class="font-display font-bold text-white mb-3">Productos Publicados (<span id="admin-prod-count">0</span>)</h4>
-                            <div id="admin-products-list" class="space-y-2.5"></div>
-                        </div>
-                    </div>
+function closeQuoteModal() {
+    document.getElementById('quote-modal').classList.add('hidden');
+}
 
-                    <!-- Tab Ventas y Caja -->
-                    <div id="admin-tab-sales" class="hidden space-y-6">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <div class="bg-brand-card border border-green-500/30 rounded-2xl p-4">
-                                <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Total Ingresos (Ventas)</span>
-                                <span id="sales-total-in" class="font-display font-bold text-2xl text-green-400 mt-1 block">$0.00</span>
-                            </div>
-                            <div class="bg-brand-card border border-red-500/30 rounded-2xl p-4">
-                                <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Total Egresos (Gastos)</span>
-                                <span id="sales-total-out" class="font-display font-bold text-2xl text-red-400 mt-1 block">$0.00</span>
-                            </div>
-                            <div class="bg-brand-card border border-brand-cyan/40 rounded-2xl p-4">
-                                <span class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold block">Balance Neto en Caja</span>
-                                <span id="sales-net-balance" class="font-display font-bold text-2xl text-brand-cyan mt-1 block">$0.00</span>
-                            </div>
-                        </div>
+function populateQuoteColors() {
+    const sel = document.getElementById('quote-color');
+    if (!sel) return;
 
-                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                            <div class="lg:col-span-4 bg-brand-card border border-brand-border rounded-2xl p-5">
-                                <h4 class="font-display font-bold text-white mb-3">Registrar Movimiento</h4>
-                                <form id="sale-form" class="space-y-3">
-                                    <select id="sale-type" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white font-semibold">
-                                        <option value="ingreso">🟢 Ingreso (Venta a cliente)</option>
-                                        <option value="egreso">🔴 Egreso (Gasto / Insumos)</option>
-                                    </select>
-                                    <input type="text" id="sale-client" required placeholder="Cliente o Proveedor (ej. Juan Pérez)" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
-                                    <input type="text" id="sale-phone" placeholder="Teléfono (opcional)" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
-                                    <input type="text" id="sale-concept" required placeholder="Concepto / Pieza 3D (ej. Lámpara Luna)" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
-                                    <div class="grid grid-cols-2 gap-2">
-                                        <input type="number" step="0.01" id="sale-usd" required placeholder="Monto USD" class="bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
-                                        <select id="sale-method" class="bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white">
-                                            <option value="Pago Móvil">Pago Móvil</option>
-                                            <option value="Efectivo $">Efectivo $</option>
-                                            <option value="USDT / Binance">USDT / Binance</option>
-                                            <option value="Zelle">Zelle</option>
-                                            <option value="Transferencia Bs">Transferencia Bs</option>
-                                        </select>
-                                    </div>
-                                    <select id="sale-status" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
-                                        <option value="Pagado">Pagado</option>
-                                        <option value="Pendiente">Pendiente / Abono</option>
-                                        <option value="Entregado">Entregado</option>
-                                    </select>
-                                    <button type="submit" class="w-full bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-bold py-2.5 rounded-xl cursor-pointer transition-all">Guardar Movimiento</button>
-                                </form>
-                            </div>
+    const colorMap = new Map();
 
-                            <div class="lg:col-span-8 bg-brand-card border border-brand-border rounded-2xl p-5">
-                                <div class="flex items-center justify-between mb-3">
-                                    <h4 class="font-display font-bold text-white">Historial de Ventas y Gastos (<span id="sales-count">0</span>)</h4>
-                                </div>
-                                <div id="admin-sales-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
-                            </div>
-                        </div>
-                    </div>
+    // 1. Agrega los colores del stock del taller (Supabase)
+    appState.colors.forEach(c => {
+        if (c && c.name) {
+            const label = c.material ? `${c.name} (${c.material})` : c.name;
+            colorMap.set(c.name.toLowerCase(), label);
+        }
+    });
 
-                    <!-- Tab Reseñas -->
-                    <div id="admin-tab-reviews" class="hidden bg-brand-card border border-brand-border rounded-2xl p-5">
-                        <h4 class="font-display font-bold text-white mb-3">Reseñas de Clientes</h4>
-                        <div id="admin-reviews-list" class="space-y-2.5"></div>
-                    </div>
-                </div>
-            </div>
+    // 2. Sincroniza también cualquier color publicado en productos del catálogo
+    appState.products.forEach(p => {
+        if (Array.isArray(p.colors)) {
+            p.colors.forEach(colorName => {
+                const clean = String(colorName || '').trim();
+                if (clean && !colorMap.has(clean.toLowerCase())) {
+                    colorMap.set(clean.toLowerCase(), clean);
+                }
+            });
+        }
+    });
+
+    // 3. Opción siempre disponible para piezas con varios colores
+    if (!colorMap.has('múltiples colores / multicolor')) {
+        colorMap.set('múltiples colores / multicolor', 'Múltiples Colores / Multicolor');
+    }
+
+    if (colorMap.size > 0) {
+        sel.innerHTML = Array.from(colorMap.values())
+            .map(label => `<option value="${label}">${label}</option>`)
+            .join('');
+    } else {
+        sel.innerHTML = `<option value="Blanco PLA+">Blanco PLA+</option><option value="Negro Mate PLA+">Negro Mate PLA+</option><option value="Múltiples Colores / Multicolor">Múltiples Colores / Multicolor</option>`;
+    }
+}
+
+function previewQuoteImage(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const label = document.getElementById('quote-file-label');
+    const preview = document.getElementById('quote-image-preview');
+    if (label) label.textContent = file.name;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+            // Redimensionar para no superar el límite de 4.5 MB en Vercel
+            const maxDim = 800;
+            let width = img.width;
+            let height = img.height;
+            if (width > height && width > maxDim) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+            } else if (height > maxDim) {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+            preview.src = compressedDataUrl;
+            preview.classList.remove('hidden');
+            appState.quoteImageMime = 'image/jpeg';
+            appState.quoteImageBase64 = compressedDataUrl.split(',')[1];
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+async function handleQuoteSubmit(e) {
+    e.preventDefault();
+    const desc = document.getElementById('quote-desc').value.trim();
+    const size = document.getElementById('quote-size').value;
+    const color = document.getElementById('quote-color').value;
+    const btn = document.getElementById('btn-submit-quote');
+    const resultBox = document.getElementById('quote-result-box');
+    const resultText = document.getElementById('quote-result-text');
+
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Analizando con Gemini IA...`;
+
+    const activeRate = getActiveRate();
+    const systemPrompt = `Eres el cotizador oficial de DTI.STORE3D en Venezuela. Tasa activa: ${activeRate.name} = ${activeRate.value} Bs/USD.
+Tu tarea es dar SIEMPRE un **estimado aproximado realista en USD y Bs.**, recomendar el material (PLA+, PLA Silk, PETG o Resina HD), y calcular el **tiempo estimado de impresión + acabado + entrega tomando en cuenta el contexto real de Venezuela (margen de seguridad por posibles cortes eléctricos)**.
+Al final, indica siempre de forma amable que para confirmar el **precio exacto** debe escribirnos a WhatsApp.`;
+
+    const parts = [{
+        text: `Cotiza esta pieza 3D:\n- Descripción: ${desc}\n- Tamaño aproximado: ${size}\n- Color deseado: ${color}`
+    }];
+
+    if (appState.quoteImageBase64) {
+        parts.push({
+            inlineData: {
+                mimeType: appState.quoteImageMime || 'image/jpeg',
+                data: appState.quoteImageBase64
+            }
+        });
+    }
+
+    try {
+        const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: [{ role: 'user', parts }]
+            })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data.error || `Error del servidor (${res.status})`);
+        }
+
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No se recibió respuesta de Gemini.';
+        resultText.textContent = reply;
+        appState.lastQuoteSummary = `Hola DTI.STORE3D, quiero confirmar esta cotización IA:\n• Descripción: ${desc}\n• Tamaño: ${size}\n• Color: ${color}\n\nEstimado IA:\n${reply}`;
+        resultBox.classList.remove('hidden');
+    } catch (err) {
+        resultText.textContent = `⚠️ Error al conectar con la IA: ${err.message}\n\nPor favor verifica que GEMINI_API_KEY esté configurada en Vercel.`;
+        resultBox.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-sparkles"></i> Calcular Cotización con IA`;
+    }
+}
+
+function sendQuoteToWhatsApp() {
+    const msg = appState.lastQuoteSummary || "¡Hola DTI.STORE3D! Quiero confirmar una cotización de impresión 3D.";
+    window.open(`https://wa.me/${appState.whatsappNumber}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function toggleAIChat() {
+    const win = document.getElementById('ai-chat-window');
+    const teaser = document.getElementById('ai-chat-teaser');
+    if (teaser) teaser.classList.add('hidden');
+    if (win) win.classList.toggle('hidden');
+}
+
+async function handleAIChatSubmit(e) {
+    e.preventDefault();
+    const input = document.getElementById('ai-chat-input');
+    const box = document.getElementById('ai-chat-messages');
+    const userText = input.value.trim();
+    if (!userText) return;
+
+    input.value = '';
+    box.innerHTML += `<div class="bg-brand-cyan text-brand-bg font-medium rounded-2xl rounded-tr-none p-3 ml-8">${userText}</div>`;
+    box.scrollTop = box.scrollHeight;
+
+    const loadingId = 'ai-loading-' + Date.now();
+    box.innerHTML += `<div id="${loadingId}" class="bg-brand-card border border-brand-border rounded-2xl rounded-tl-none p-3 text-gray-400 mr-8"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Pensando...</div>`;
+    box.scrollTop = box.scrollHeight;
+
+    appState.chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+    if (appState.chatHistory.length > 8) {
+        appState.chatHistory = appState.chatHistory.slice(-8);
+    }
+
+    const activeRate = getActiveRate();
+    const catalogSummary = appState.products.slice(0, 10).map(p => `- ${p.name} ($${p.price_usd} / ${formatVES(p.price_usd)} Bs., ${p.delivery_time})`).join('\n');
+    const colorSummary = appState.colors.slice(0, 12).map(c => c.name).join(', ');
+
+    const systemPrompt = `Eres el asesor de ventas experto de DTI.STORE3D en Venezuela.
+Tasa activa: ${activeRate.name} = ${activeRate.value} Bs/USD.
+Colores en stock: ${colorSummary || 'Varios colores PLA+/PETG'}.
+Catálogo:\n${catalogSummary || 'Piezas personalizadas bajo pedido'}.
+Reglas:
+1. Responde breve, directo y persuasivo (máximo 1 corto párrafo o lista corta).
+2. Si preguntan por precio personalizado, da un estimado en USD y Bs. considerando tiempos y cortes de luz en Venezuela.
+3. Cierra invitando a confirmar por WhatsApp.`;
+
+    try {
+        const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: appState.chatHistory
+            })
+        });
+
+        const data = await res.json();
+        const loadingEl = document.getElementById(loadingId);
+        if (loadingEl) loadingEl.remove();
+
+        if (!res.ok) {
+            throw new Error(data.error || `Error ${res.status}`);
+        }
+
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No pude generar respuesta.';
+        appState.chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+        box.innerHTML += `<div class="bg-brand-card border border-brand-border rounded-2xl rounded-tl-none p-3 text-gray-200 mr-8 whitespace-pre-line">${reply}</div>`;
+    } catch (err) {
+        const loadingEl = document.getElementById(loadingId);
+        if (loadingEl) loadingEl.remove();
+        box.innerHTML += `<div class="bg-red-950/60 border border-red-500/40 rounded-2xl rounded-tl-none p-3 text-red-200 mr-8">Error IA: ${err.message}</div>`;
+    }
+    box.scrollTop = box.scrollHeight;
+}
+
+function openAdminModal() {
+    document.getElementById('admin-modal').classList.remove('hidden');
+    if (appState.isAdminLoggedIn) {
+        showAdminDashboard();
+    } else {
+        document.getElementById('admin-login-view').classList.remove('hidden');
+        document.getElementById('admin-dashboard-view').classList.add('hidden');
+        document.getElementById('admin-logout-btn').classList.add('hidden');
+    }
+}
+
+function closeAdminModal() {
+    document.getElementById('admin-modal').classList.add('hidden');
+}
+
+function showAdminDashboard() {
+    document.getElementById('admin-login-view').classList.add('hidden');
+    document.getElementById('admin-dashboard-view').classList.remove('hidden');
+    document.getElementById('admin-logout-btn').classList.remove('hidden');
+    const waInput = document.getElementById('admin-whatsapp-input');
+    if (waInput) waInput.value = appState.whatsappNumber;
+    renderAdminRates();
+    renderAdminColors();
+    renderAdminProducts();
+    updateAdminKPIs();
+}
+
+async function adminLogout() {
+    await supabaseClient.auth.signOut();
+    appState.isAdminLoggedIn = false;
+    updateAdminHeaderLabel();
+    closeAdminModal();
+    showToast("Sesión cerrada");
+}
+
+function switchAdminTab(tab) {
+    ['rates', 'colors', 'products', 'sales', 'reviews'].forEach(t => {
+        const el = document.getElementById(`admin-tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (el) el.classList.add('hidden');
+        if (btn) {
+            btn.classList.remove('bg-brand-cyan', 'text-brand-bg');
+            btn.classList.add('bg-brand-card', 'text-gray-300', 'border', 'border-brand-border');
+        }
+    });
+    const activeEl = document.getElementById(`admin-tab-${tab}`);
+    const activeBtn = document.getElementById(`tab-btn-${tab}`);
+    if (activeEl) activeEl.classList.remove('hidden');
+    if (activeBtn) {
+        activeBtn.classList.add('bg-brand-cyan', 'text-brand-bg');
+        activeBtn.classList.remove('bg-brand-card', 'text-gray-300', 'border', 'border-brand-border');
+    }
+    if (tab === 'sales') fetchSales();
+}
+
+function updateAdminKPIs() {
+    const pCount = document.getElementById('kpi-products-count');
+    const cCount = document.getElementById('kpi-colors-count');
+    const rVal = document.getElementById('kpi-active-rate');
+    const waEl = document.getElementById('kpi-whatsapp');
+    if (pCount) pCount.textContent = appState.products.length;
+    if (cCount) cCount.textContent = appState.colors.filter(c => c.in_stock).length;
+    if (rVal) rVal.textContent = `${Number(getActiveRate().value).toFixed(2)} Bs.`;
+    if (waEl) waEl.textContent = appState.whatsappNumber;
+}
+
+function renderAdminRates() {
+    const list = document.getElementById('admin-rates-list');
+    if (!list) return;
+    if (!appState.rates.length) {
+        list.innerHTML = `<p class="text-xs text-gray-400">No hay tasas registradas aún. Pulsa "Sync BCV".</p>`;
+        return;
+    }
+    list.innerHTML = appState.rates.map(r => `
+        <div class="flex items-center justify-between gap-2 bg-brand-surface border border-brand-border rounded-xl p-2.5">
+            <span class="text-xs sm:text-sm font-semibold text-white truncate flex-1">${r.name}</span>
+            <input type="number" step="0.01" value="${r.value}" onchange="updateRateDB('${r.id}', this.value)" class="w-24 bg-brand-card border border-brand-border rounded-lg px-2 py-1 text-xs text-brand-yellow font-bold text-right">
+            <button onclick="deleteRateDB('${r.id}')" title="Eliminar tasa" class="w-8 h-8 rounded-lg bg-red-500/10 hover:bg-red-500/25 text-red-400 flex items-center justify-center cursor-pointer">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
         </div>
-    </div>
+    `).join('');
+}
 
-    <!-- Widget Asesor Virtual IA -->
-    <div class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
-        <div id="ai-chat-window" class="hidden mb-3 w-[92vw] sm:w-96 bg-brand-surface border border-brand-border rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[70vh] max-h-[550px]">
-            <div class="bg-brand-card border-b border-brand-border p-4 flex items-center justify-between shrink-0">
+function renderAdminColors() {
+    const list = document.getElementById('admin-colors-list');
+    const selector = document.getElementById('prod-colors-selector');
+    if (list) {
+        list.innerHTML = appState.colors.map(c => `
+            <div class="flex items-center justify-between bg-brand-surface border border-brand-border rounded-xl p-2.5">
                 <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-green-400 animate-pulse"></span>
-                    <span class="font-display font-bold text-sm text-white"><i class="fa-solid fa-robot text-brand-cyan mr-1"></i> Asesor 3D • En línea</span>
+                    <span class="w-5 h-5 rounded-full border border-white/20" style="background:${c.hex}"></span>
+                    <div>
+                        <span class="text-xs font-bold text-white block leading-none">${c.name}</span>
+                        <span class="text-[10px] text-gray-400">${c.material}</span>
+                    </div>
                 </div>
-                <button onclick="toggleAIChat()" class="text-gray-400 hover:text-white cursor-pointer"><i class="fa-solid fa-chevron-down"></i></button>
+                <button onclick="deleteColorDB('${c.id}')" class="text-red-400 hover:text-red-300 text-xs cursor-pointer"><i class="fa-solid fa-trash"></i></button>
             </div>
-            <div id="ai-chat-messages" class="p-4 space-y-3 overflow-y-auto flex-1 min-h-0 text-xs sm:text-sm bg-brand-bg/50 scroll-smooth">
-                <div class="bg-brand-card border border-brand-border rounded-2xl rounded-tl-none p-3 text-gray-200">
-                    ¡Hola! 👋 Soy el asesor inteligente de <strong class="text-brand-cyan">DTI.STORE3D</strong>. Puedo ayudarte a elegir tu pieza, recomendar colores, calcular precios en Bs./USD o cotizar una idea desde cero. ¿Qué tienes en mente hoy?
+        `).join('');
+    }
+    if (selector) {
+        selector.innerHTML = appState.colors.map(c => `
+            <label class="inline-flex items-center gap-1.5 bg-brand-card border border-brand-border rounded-lg px-2 py-1 text-[11px] text-gray-200 cursor-pointer">
+                <input type="checkbox" class="prod-color-cb" value="${c.name}" checked>
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${c.hex}"></span> ${c.name}
+            </label>
+        `).join('');
+    }
+}
+
+async function deleteColorDB(id) {
+    await supabaseClient.from('stock_colores').delete().eq('id', id);
+    await fetchColors();
+}
+
+function renderAdminProducts() {
+    const list = document.getElementById('admin-products-list');
+    const count = document.getElementById('admin-prod-count');
+    if (count) count.textContent = appState.products.length;
+    if (!list) return;
+
+    list.innerHTML = appState.products.map(p => `
+        <div class="flex items-center justify-between gap-3 bg-brand-surface border border-brand-border rounded-xl p-2.5">
+            <div class="min-w-0">
+                <span class="text-xs sm:text-sm font-bold text-white block truncate">${p.name}</span>
+                <span class="text-[11px] text-gray-400">$${Number(p.price_usd).toFixed(2)} • ${p.delivery_time}</span>
+            </div>
+            <button onclick="deleteProductDB('${p.id}')" class="text-red-400 hover:text-red-300 px-2 py-1 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+        </div>
+    `).join('');
+}
+
+async function deleteProductDB(id) {
+    await supabaseClient.from('productos').delete().eq('id', id);
+    showToast("Producto eliminado");
+    await fetchProducts();
+}
+
+async function handleImageUpload(event) {
+    const files = Array.from(event.target.files || []);
+    const grid = document.getElementById('upload-preview-grid');
+    appState.uploadedImageUrls = [];
+    grid.innerHTML = '';
+
+    for (const file of files) {
+        const fileName = `${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+        const { error } = await supabaseClient.storage.from('productos-3d').upload(fileName, file);
+        if (!error) {
+            const { data } = supabaseClient.storage.from('productos-3d').getPublicUrl(fileName);
+            appState.uploadedImageUrls.push(data.publicUrl);
+            grid.innerHTML += `<img src="${data.publicUrl}" class="w-full h-16 object-cover rounded-lg border border-brand-border">`;
+        } else {
+            showToast("Error subiendo foto: " + error.message, "error");
+        }
+    }
+}
+
+function renderAdminSales() {
+    const list = document.getElementById('admin-sales-list');
+    const count = document.getElementById('sales-count');
+    const totalInEl = document.getElementById('sales-total-in');
+    const totalOutEl = document.getElementById('sales-total-out');
+    const netEl = document.getElementById('sales-net-balance');
+
+    let totalIn = 0;
+    let totalOut = 0;
+    appState.sales.forEach(s => {
+        if (s.tipo === 'ingreso') totalIn += Number(s.monto_usd || 0);
+        else totalOut += Number(s.monto_usd || 0);
+    });
+
+    if (totalInEl) totalInEl.textContent = `$${totalIn.toFixed(2)}`;
+    if (totalOutEl) totalOutEl.textContent = `$${totalOut.toFixed(2)}`;
+    if (netEl) netEl.textContent = `$${(totalIn - totalOut).toFixed(2)}`;
+    if (count) count.textContent = appState.sales.length;
+
+    if (!list) return;
+    if (!appState.sales.length) {
+        list.innerHTML = `<p class="text-xs text-gray-400">No hay movimientos registrados aún.</p>`;
+        return;
+    }
+
+    list.innerHTML = appState.sales.map(s => {
+        const isIngreso = s.tipo === 'ingreso';
+        return `
+            <div class="flex items-center justify-between gap-2 bg-brand-surface border border-brand-border rounded-xl p-3">
+                <div class="min-w-0">
+                    <span class="text-xs font-bold ${isIngreso ? 'text-green-400' : 'text-red-400'}">${isIngreso ? 'INGRESO' : 'EGRESO'} • ${s.estado}</span>
+                    <span class="text-sm font-bold text-white block truncate">${s.cliente} — ${s.concepto}</span>
+                    <span class="text-[11px] text-gray-400">${s.metodo_pago} ${s.telefono ? '• ' + s.telefono : ''}</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="font-display font-bold text-sm ${isIngreso ? 'text-green-400' : 'text-red-400'}">${isIngreso ? '+' : '-'}$${Number(s.monto_usd).toFixed(2)}</span>
+                    <button onclick="deleteSaleDB('${s.id}')" class="text-gray-500 hover:text-red-400 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </div>
-            <form id="ai-chat-form" class="p-3 bg-brand-card border-t border-brand-border flex items-center gap-2 shrink-0">
-                <input type="text" id="ai-chat-input" placeholder="Pregúntame lo que necesites..." class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-brand-cyan">
-                <button type="submit" class="w-10 h-10 rounded-xl bg-brand-cyan text-brand-bg flex items-center justify-center font-bold cursor-pointer"><i class="fa-solid fa-paper-plane"></i></button>
-            </form>
-        </div>
+        `;
+    }).join('');
+}
 
-        <!-- Burbuja Flotante Persuasiva -->
-        <div id="ai-chat-teaser" class="mb-2 max-w-[230px] bg-brand-card border border-brand-cyan/50 text-white text-xs rounded-2xl rounded-br-none px-3.5 py-2.5 shadow-2xl relative animate-bounce">
-            <button onclick="document.getElementById('ai-chat-teaser').remove()" class="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-brand-surface border border-brand-border text-gray-400 hover:text-white text-[10px] flex items-center justify-center cursor-pointer" title="Cerrar mensaje">×</button>
-            <span onclick="toggleAIChat()" class="cursor-pointer block leading-snug">
-                Puedo ayudarte en cualquier cosa referente a la impresión 3D, <strong class="text-brand-cyan">¡chatea conmigo!</strong>
-            </span>
-        </div>
+async function deleteSaleDB(id) {
+    await supabaseClient.from('movimientos_caja').delete().eq('id', id);
+    await fetchSales();
+}
 
-        <button onclick="toggleAIChat()" class="flex items-center gap-2 bg-brand-card hover:bg-brand-surface border border-brand-cyan/60 text-white px-4 py-3 rounded-full shadow-2xl glow-cyan cursor-pointer transition-transform hover:scale-105">
-            <span class="relative flex h-3 w-3">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-cyan opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-3 w-3 bg-brand-cyan"></span>
-            </span>
-            <i class="fa-solid fa-headset text-brand-cyan"></i>
-            <span class="font-display font-bold text-xs sm:text-sm">Asesor 3D IA</span>
-        </button>
-    </div>
+function setupEventListeners() {
+    document.getElementById('currency-rate-selector')?.addEventListener('change', (e) => {
+        appState.selectedRateId = e.target.value;
+        renderRateSelector();
+        renderProductsGrid();
+        updateAdminKPIs();
+    });
 
-    <!-- Scripts Separados -->
-    <script src="supabase-config.js"></script>
-    <script src="app.js"></script>
-</body>
-</html>
+    document.getElementById('search-input')?.addEventListener('input', (e) => {
+        appState.searchQuery = e.target.value;
+        renderProductsGrid();
+    });
+
+    document.getElementById('ai-quote-form')?.addEventListener('submit', handleQuoteSubmit);
+    document.getElementById('ai-chat-form')?.addEventListener('submit', handleAIChatSubmit);
+
+    document.getElementById('admin-login-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('admin-email').value;
+        const password = document.getElementById('admin-password').value;
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+            showToast("Error de acceso: " + error.message, "error");
+        } else {
+            appState.isAdminLoggedIn = true;
+            updateAdminHeaderLabel();
+            showAdminDashboard();
+            showToast("¡Bienvenido Admin!");
+        }
+    });
+
+    document.getElementById('add-rate-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('new-rate-name').value.trim();
+        const value = parseFloat(document.getElementById('new-rate-value').value);
+        const { error } = await supabaseClient.from('tasas_cambio').insert([{ name, value, updated_at: new Date().toISOString() }]);
+        if (error) {
+            showToast("Error al añadir tasa: " + error.message, "error");
+        } else {
+            e.target.reset();
+            showToast("Tasa añadida");
+            await fetchRates();
+        }
+    });
+
+    document.getElementById('add-stock-color-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('stock-color-name').value.trim();
+        const hex = document.getElementById('stock-color-hex').value;
+        const material = document.getElementById('stock-color-material').value;
+        const { error } = await supabaseClient.from('stock_colores').insert([{ name, hex, material, in_stock: true }]);
+        if (error) {
+            showToast("Error al agregar color: " + error.message, "error");
+        } else {
+            e.target.reset();
+            showToast("Color añadido");
+            await fetchColors();
+        }
+    });
+
+    document.getElementById('product-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const colors = Array.from(document.querySelectorAll('.prod-color-cb:checked')).map(cb => cb.value);
+        const payload = {
+            name: document.getElementById('prod-name').value.trim(),
+            category: document.getElementById('prod-category').value,
+            price_usd: parseFloat(document.getElementById('prod-price').value),
+            delivery_time: document.getElementById('prod-delivery').value.trim(),
+            description: document.getElementById('prod-desc').value.trim(),
+            colors,
+            images: appState.uploadedImageUrls
+        };
+        const { error } = await supabaseClient.from('productos').insert([payload]);
+        if (error) {
+            showToast("Error al guardar producto: " + error.message, "error");
+        } else {
+            e.target.reset();
+            appState.uploadedImageUrls = [];
+            document.getElementById('upload-preview-grid').innerHTML = '';
+            showToast("Producto publicado en el catálogo");
+            await fetchProducts();
+        }
+    });
+
+    document.getElementById('sale-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const usd = parseFloat(document.getElementById('sale-usd').value);
+        const payload = {
+            tipo: document.getElementById('sale-type').value,
+            cliente: document.getElementById('sale-client').value.trim(),
+            telefono: document.getElementById('sale-phone').value.trim(),
+            concepto: document.getElementById('sale-concept').value.trim(),
+            monto_usd: usd,
+            monto_ves: usd * Number(getActiveRate().value || 1),
+            metodo_pago: document.getElementById('sale-method').value,
+            estado: document.getElementById('sale-status').value
+        };
+        const { error } = await supabaseClient.from('movimientos_caja').insert([payload]);
+        if (error) {
+            showToast("Error al guardar movimiento: " + error.message, "error");
+        } else {
+            e.target.reset();
+            showToast("Movimiento registrado");
+            await fetchSales();
+        }
+    });
+}
