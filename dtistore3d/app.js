@@ -379,6 +379,9 @@ function openProductModal(id) {
     const modal = document.getElementById('product-modal');
     const content = document.getElementById('product-modal-content');
     const colors = (p.colors && p.colors.length) ? p.colors : appState.colors.map(c => c.name);
+    if (!colors.some(c => c.toLowerCase().includes('multicolor'))) {
+        colors.push('Múltiples Colores / Multicolor');
+    }
     appState.modalSelectedColor = colors[0] || 'A convenir';
 
     const mainImg = (p.images && p.images[0]) ? p.images[0] : 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
@@ -499,12 +502,17 @@ function populateQuoteColors() {
         }
     });
 
+    // 3. Opción siempre disponible para piezas con varios colores
+    if (!colorMap.has('múltiples colores / multicolor')) {
+        colorMap.set('múltiples colores / multicolor', 'Múltiples Colores / Multicolor');
+    }
+
     if (colorMap.size > 0) {
         sel.innerHTML = Array.from(colorMap.values())
             .map(label => `<option value="${label}">${label}</option>`)
             .join('');
     } else {
-        sel.innerHTML = `<option value="Blanco PLA+">Blanco PLA+</option><option value="Negro Mate PLA+">Negro Mate PLA+</option>`;
+        sel.innerHTML = `<option value="Blanco PLA+">Blanco PLA+</option><option value="Negro Mate PLA+">Negro Mate PLA+</option><option value="Múltiples Colores / Multicolor">Múltiples Colores / Multicolor</option>`;
     }
 }
 
