@@ -1,5 +1,5 @@
 // ============================================================================
-// APP.JS - LÓGICA COMPLETA DE DTI.STORE3D (CONECTADA A SUPABASE + VERCEL API)
+// APP.JS - LÓGICA COMPLETA DE DTI.STORE3D (SUPABASE + VERCEL GEMINI API)
 // ============================================================================
 
 const CATEGORIES = [
@@ -16,61 +16,94 @@ const CATEGORIES = [
     { name: "Juguetes Sensoriales y Fidgets", icon: "fa-shapes" },
     { name: "Oficina y Estudio", icon: "fa-laptop" },
     { name: "Cocina, Café y Bar", icon: "fa-mug-hot" },
-    { name: "Accesorios para Mascotas", icon: "fa-paw" },
-    { name: "Llaveros y Souvenirs", icon: "fa-key" },
+    { name: "Llaveros y Accesorios", icon: "fa-key" },
     { name: "Macetas y Jardín", icon: "fa-seedling" },
-    { name: "Automóvil y Moto", icon: "fa-car" },
     { name: "Repuestos y Piezas Técnicas", icon: "fa-gears" },
-    { name: "Personalizados a Medida", icon: "fa-compass-drafting" }
+    { name: "Mascotas y Accesorios", icon: "fa-paw" },
+    { name: "Eventos y Personalizados", icon: "fa-gift" }
 ];
 
-const appState = {
+let appState = {
     whatsappNumber: "584128920723",
-    isAdminLoggedIn: false,
-    selectedRateId: null,
-    selectedCategory: "Todos",
-    searchQuery: "",
-    uploadedFilesTemp: [],
     rates: [],
-    colorStock: [],
+    selectedRateId: null,
+    colors: [],
     products: [],
     sales: [],
-    chatHistory: [],
-    lastQuoteText: "",
+    selectedCategory: "Todos",
+    searchQuery: "",
+    isAdminLoggedIn: false,
+    modalSelectedColor: null,
+    uploadedImageUrls: [],
     quoteImageBase64: null,
-    quoteImageMime: null
+    quoteImageMime: null,
+    lastQuoteSummary: "",
+    chatHistory: []
 };
 
-// ----------------------------------------------------------------------------
-// 1. CARGA INICIAL DESDE SUPABASE + SINCRONIZACIÓN BCV
-// ----------------------------------------------------------------------------
+// ============================================================================
+// INICIALIZACIÓN
+// ============================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    renderCategoryFilters();
+    populateProductCategorySelect();
+    setupEventListeners();
+    initApp();
+});
+
 async function initApp() {
     if (!supabaseClient) {
-        showToast("Configura SUPABASE_URL y SUPABASE_ANON_KEY en supabase-config.js", "error");
+        showToast("Configura tu SUPABASE_URL en supabase-config.js", "error");
         return;
     }
 
     const { data: { session } } = await supabaseClient.auth.getSession();
     appState.isAdminLoggedIn = !!session;
+    updateAdminHeaderLabel();
 
     await Promise.all([
         fetchConfig(),
         fetchRates(),
-        fetchColorStock(),
+        fetchColors(),
         fetchProducts()
     ]);
 
-    renderRateSelector();
-    renderCategoryFilters();
-    populateAdminCategorySelect();
     populateQuoteColors();
     renderProductsGrid();
 
+    // Si el admin está logueado, sincroniza BCV/Paralelo en segundo plano
     if (appState.isAdminLoggedIn) {
         syncLiveBCVRates(true);
     }
 }
 
+function updateAdminHeaderLabel() {
+    const label = document.getElementById('admin-btn-label');
+    if (label) label.textContent = appState.isAdminLoggedIn ? "Panel Admin (Activo)" : "Acceso Admin";
+}
+
+// ============================================================================
+// NOTIFICACIONES (TOAST)
+// ============================================================================
+function showToast(msg, type = 'success') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const toast = document.createElement('div');
+    const colorClass = type === 'error'
+        ? 'bg-red-950/90 border-red-500/60 text-red-100'
+        : 'bg-brand-card/95 border-brand-cyan/60 text-white';
+    toast.className = `pointer-events-auto border ${colorClass} px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium shadow-2xl backdrop-blur-md transition-all`;
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+    }, 3500);
+}
+
+// ============================================================================
+// CARGA DE DATOS DESDE SUPABASE
+// ============================================================================
 async function fetchConfig() {
     const { data } = await supabaseClient.from('config_tienda').select('*').eq('id', 1).maybeSingle();
     if (data && data.whatsapp_number) {
@@ -82,122 +115,210 @@ async function fetchRates() {
     const { data, error } = await supabaseClient
         .from('tasas_cambio')
         .select('*')
-        .order('updated_at', { ascending: true });
+        .order('updated_at', { ascending: false });
+
     if (error) {
         showToast("Error al cargar tasas: " + error.message, "error");
         return;
     }
+
     appState.rates = data || [];
     if (appState.rates.length > 0 && !appState.selectedRateId) {
         appState.selectedRateId = appState.rates[0].id;
     }
+    renderRateSelector();
+    renderAdminRates();
+    updateAdminKPIs();
 }
 
-async function fetchColorStock() {
-    const { data } = await supabaseClient.from('stock_colores').select('*').order('created_at');
-    if (data) appState.colorStock = data;
+async function fetchColors() {
+    const { data, error } = await supabaseClient
+        .from('stock_colores')
+        .select('*')
+        .order('name', { ascending: true });
+
+    if (!error && data) {
+        appState.colors = data;
+    }
+    renderAdminColors();
+    populateQuoteColors();
+    updateAdminKPIs();
 }
 
 async function fetchProducts() {
-    const { data } = await supabaseClient
+    const { data, error } = await supabaseClient
         .from('productos')
-        .select('*, resenas(*)')
+        .select('*')
         .order('created_at', { ascending: false });
 
-    if (data) {
-        appState.products = data.map(p => ({
-            id: p.id,
-            name: p.name,
-            category: p.category,
-            priceUSD: Number(p.price_usd),
-            deliveryTime: p.delivery_time,
-            colors: p.colors || [],
-            description: p.description,
-            images: p.images || [],
-            reviews: p.resenas || []
-        }));
+    if (!error && data) {
+        appState.products = data;
+    }
+    renderProductsGrid();
+    renderAdminProducts();
+    updateAdminKPIs();
+}
+
+async function fetchSales() {
+    if (!appState.isAdminLoggedIn) return;
+    const { data, error } = await supabaseClient
+        .from('movimientos_caja')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        showToast("Error al cargar ventas: " + error.message, "error");
+        return;
+    }
+    appState.sales = data || [];
+    renderAdminSales();
+}
+
+// ============================================================================
+// TASAS DE CAMBIO Y SINCRONIZACIÓN BCV EN VIVO
+// ============================================================================
+function getActiveRate() {
+    if (!appState.rates.length) return { name: "Tasa Base", value: 1 };
+    return appState.rates.find(r => r.id === appState.selectedRateId) || appState.rates[0];
+}
+
+function formatVES(usd) {
+    const rate = getActiveRate();
+    const total = Number(usd || 0) * Number(rate.value || 1);
+    return total.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function renderRateSelector() {
+    const select = document.getElementById('currency-rate-selector');
+    const headerVal = document.getElementById('header-rate-value');
+    if (!select) return;
+
+    if (!appState.rates.length) {
+        select.innerHTML = `<option value="">Sin tasas</option>`;
+        if (headerVal) headerVal.textContent = "Sin configurar";
+        return;
+    }
+
+    select.innerHTML = appState.rates.map(r =>
+        `<option value="${r.id}" ${r.id === appState.selectedRateId ? 'selected' : ''}>${r.name} (${Number(r.value).toFixed(2)} Bs.)</option>`
+    ).join('');
+
+    const active = getActiveRate();
+    if (headerVal) headerVal.textContent = `1 $ = ${Number(active.value).toFixed(2)} Bs.`;
+}
+
+async function syncLiveBCVRates(silent = false) {
+    if (!appState.isAdminLoggedIn) return;
+    const btn = document.getElementById('btn-sync-bcv');
+    if (btn && !silent) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Sync...`;
+    }
+
+    try {
+        const res = await fetch('https://ve.dolarapi.com/v1/dolares');
+        const data = await res.json();
+        const oficial = data.find(d => d.fuente === 'oficial');
+        const paralelo = data.find(d => d.fuente === 'paralelo');
+
+        if (oficial && oficial.promedio) {
+            await upsertRateByName('Tasa BCV', Number(oficial.promedio.toFixed(2)));
+        }
+        if (paralelo && paralelo.promedio) {
+            await upsertRateByName('Tasa Paralelo', Number(paralelo.promedio.toFixed(2)));
+        }
+
+        await fetchRates();
+        if (!silent) showToast("Tasas BCV y Paralelo actualizadas en vivo");
+    } catch (e) {
+        if (!silent) showToast("No se pudo conectar con ve.dolarapi.com", "error");
+    } finally {
+        if (btn && !silent) {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-rotate"></i> Sync BCV`;
+        }
     }
 }
 
-// ----------------------------------------------------------------------------
-// 2. UTILIDADES DE PRECIO, COLORES Y NOTIFICACIONES
-// ----------------------------------------------------------------------------
-function getActiveRate() {
-    return appState.rates.find(r => r.id === appState.selectedRateId) || appState.rates[0] || { name: "BCV", value: 1 };
+async function upsertRateByName(name, value) {
+    const existing = appState.rates.find(r => r.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+        await supabaseClient.from('tasas_cambio').update({ value, updated_at: new Date().toISOString() }).eq('id', existing.id);
+    } else {
+        await supabaseClient.from('tasas_cambio').insert([{ name, value, updated_at: new Date().toISOString() }]);
+    }
 }
 
-function formatUSD(amount) {
-    return `$${Number(amount).toFixed(2)}`;
+async function updateRateDB(id, newValue) {
+    const val = parseFloat(newValue);
+    if (isNaN(val) || val <= 0) return;
+    const { error } = await supabaseClient
+        .from('tasas_cambio')
+        .update({ value: val, updated_at: new Date().toISOString() })
+        .eq('id', id);
+
+    if (error) {
+        showToast("Error al actualizar tasa: " + error.message, "error");
+    } else {
+        showToast("Tasa actualizada");
+        await fetchRates();
+    }
 }
 
-function formatVES(amountUSD) {
-    const rate = getActiveRate();
-    const ves = Number(amountUSD) * Number(rate.value);
-    return `Bs. ${ves.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+async function deleteRateDB(id) {
+    const { error } = await supabaseClient.from('tasas_cambio').delete().eq('id', id);
+    if (error) {
+        showToast("Error al eliminar tasa: " + error.message, "error");
+    } else {
+        if (appState.selectedRateId === id) appState.selectedRateId = null;
+        showToast("Tasa eliminada");
+        await fetchRates();
+    }
 }
 
-function getAvailableStockColorNames() {
-    return appState.colorStock.filter(c => c.in_stock).map(c => c.name);
+async function saveWhatsAppConfig() {
+    const input = document.getElementById('admin-whatsapp-input');
+    if (!input) return;
+    let clean = input.value.replace(/\D/g, '');
+    if (clean.startsWith('04')) clean = '58' + clean.substring(1);
+    if (!clean) {
+        showToast("Ingresa un número válido", "error");
+        return;
+    }
+
+    const { error } = await supabaseClient
+        .from('config_tienda')
+        .upsert({ id: 1, whatsapp_number: clean, updated_at: new Date().toISOString() });
+
+    if (error) {
+        showToast("Error al guardar WhatsApp: " + error.message, "error");
+    } else {
+        appState.whatsappNumber = clean;
+        input.value = clean;
+        updateAdminKPIs();
+        showToast("WhatsApp guardado en Supabase: " + clean);
+    }
 }
 
-function getColorHexByName(name) {
-    const found = appState.colorStock.find(c => c.name.toLowerCase() === name.toLowerCase());
-    return found ? found.hex : "#00D2FF";
-}
-
-function getProductActiveColors(product) {
-    const inStockNames = getAvailableStockColorNames();
-    if (inStockNames.length === 0) return ["Consultar color"];
-    const matched = product.colors.filter(c => inStockNames.includes(c));
-    return matched.length > 0 ? matched : inStockNames;
-}
-
-function showToast(message, type = 'success') {
-    const container = document.getElementById('toast-container');
-    const toast = document.createElement('div');
-    toast.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium ${
-        type === 'error' ? 'bg-red-950 border-red-500 text-red-100' : 'bg-brand-card border-brand-cyan text-white'
-    }`;
-    toast.innerHTML = `<span>${message}</span>`;
-    container.appendChild(toast);
-    setTimeout(() => toast.remove(), 3200);
-}
-
-// ----------------------------------------------------------------------------
-// 3. RENDERIZADO DEL CATÁLOGO Y CATEGORÍAS
-// ----------------------------------------------------------------------------
-function renderRateSelector() {
-    const selector = document.getElementById('currency-rate-selector');
-    const headerVal = document.getElementById('header-rate-value');
-    if (!appState.rates.length) return;
-
-    selector.innerHTML = appState.rates.map(r => `
-        <option value="${r.id}" ${r.id === appState.selectedRateId ? 'selected' : ''}>
-            ${r.name} (${Number(r.value).toFixed(2)} Bs.)
-        </option>
-    `).join('');
-
-    const active = getActiveRate();
-    headerVal.textContent = `1 $ = ${Number(active.value).toFixed(2)} Bs.`;
-}
-
+// ============================================================================
+// CATEGORÍAS Y CATÁLOGO
+// ============================================================================
 function renderCategoryFilters() {
     const container = document.getElementById('category-filters');
-    document.getElementById('category-count-label').textContent = CATEGORIES.length - 1;
+    const countLabel = document.getElementById('category-count-label');
+    if (countLabel) countLabel.textContent = CATEGORIES.length - 1;
+    if (!container) return;
 
     container.innerHTML = CATEGORIES.map(cat => {
-        const isActive = appState.selectedCategory === cat.name;
-        const count = cat.name === "Todos"
-            ? appState.products.length
-            : appState.products.filter(p => p.category === cat.name).length;
-
+        const active = appState.selectedCategory === cat.name;
         return `
-            <button onclick="selectCategory('${cat.name.replace(/'/g, "\\'")}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap border flex items-center gap-2 cursor-pointer ${
-                isActive ? 'bg-brand-cyan text-brand-bg border-brand-cyan font-bold' : 'bg-brand-card text-gray-300 border-brand-border hover:border-brand-cyan/50'
-            }">
+            <button onclick="selectCategory('${cat.name.replace(/'/g, "\\'")}')"
+                class="flex items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border
+                ${active
+                    ? 'bg-brand-cyan text-brand-bg border-brand-cyan shadow-lg'
+                    : 'bg-brand-card text-gray-300 border-brand-border hover:border-brand-cyan/50 hover:text-white'}">
                 <i class="fa-solid ${cat.icon}"></i>
                 <span>${cat.name}</span>
-                <span class="px-1.5 py-0.5 rounded-md text-[10px] ${isActive ? 'bg-brand-bg/20' : 'bg-brand-surface text-gray-400'}">${count}</span>
             </button>
         `;
     }).join('');
@@ -209,617 +330,162 @@ function selectCategory(catName) {
     renderProductsGrid();
 }
 
+function populateProductCategorySelect() {
+    const sel = document.getElementById('prod-category');
+    if (!sel) return;
+    sel.innerHTML = CATEGORIES.filter(c => c.name !== "Todos").map(c =>
+        `<option value="${c.name}">${c.name}</option>`
+    ).join('');
+}
+
 function renderProductsGrid() {
     const grid = document.getElementById('products-grid');
     const empty = document.getElementById('empty-state');
-    const rate = getActiveRate();
+    if (!grid) return;
 
     const filtered = appState.products.filter(p => {
         const matchCat = appState.selectedCategory === "Todos" || p.category === appState.selectedCategory;
         const q = appState.searchQuery.toLowerCase();
-        const matchQ = p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-        return matchCat && matchQ;
+        const matchSearch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q);
+        return matchCat && matchSearch;
     });
 
-    if (!filtered.length) {
+    if (filtered.length === 0) {
         grid.innerHTML = '';
-        empty.classList.remove('hidden');
+        if (empty) empty.classList.remove('hidden');
         return;
     }
 
-    empty.classList.add('hidden');
+    if (empty) empty.classList.add('hidden');
     grid.innerHTML = filtered.map(p => {
-        const img = p.images[0] || "https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D";
-        const colors = getProductActiveColors(p);
-        const avg = p.reviews.length ? (p.reviews.reduce((a, b) => a + b.rating, 0) / p.reviews.length).toFixed(1) : "5.0";
-
+        const img = (p.images && p.images[0]) ? p.images[0] : 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
+        const delivery = p.delivery_time || 'Bajo pedido';
         return `
-            <article onclick="openProductModal('${p.id}')" class="group bg-brand-card border border-brand-border hover:border-brand-cyan/60 rounded-2xl overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-1 shadow-lg cursor-pointer">
-                <div>
-                    <div class="relative aspect-square overflow-hidden bg-brand-surface">
-                        <img src="${img}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                        <div class="absolute top-3 left-3 bg-brand-bg/90 border border-brand-yellow/40 text-brand-yellow text-[11px] font-bold px-2.5 py-1 rounded-lg shadow">
-                            <i class="fa-solid fa-clock mr-1"></i>${p.deliveryTime}
-                        </div>
-                        <div class="absolute top-3 right-3 bg-brand-bg/85 text-white text-xs font-bold px-2 py-1 rounded-lg border border-brand-border">
-                            <i class="fa-solid fa-star text-brand-yellow mr-1"></i>${avg}
-                        </div>
-                    </div>
-                    <div class="p-4">
-                        <span class="text-[11px] uppercase tracking-wider text-brand-cyan font-semibold">${p.category}</span>
-                        <h3 class="font-display font-bold text-base text-white mt-1 line-clamp-2">${p.name}</h3>
-                        <p class="text-xs text-gray-300 mt-1.5 line-clamp-3 leading-relaxed">${p.description}</p>
-                        <div class="mt-3 inline-flex items-center gap-1.5 bg-brand-yellow/10 border border-brand-yellow/30 text-brand-yellow text-[11px] font-semibold px-2.5 py-1 rounded-lg">
-                            <i class="fa-solid fa-hourglass-half"></i>
-                            <span>Impresión + entrega: ${p.deliveryTime}</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 mt-3">
-                            <span class="text-[10px] text-gray-400">Colores:</span>
-                            ${colors.slice(0, 6).map(c => `<span title="${c}" class="w-3.5 h-3.5 rounded-full border border-brand-bg" style="background-color:${getColorHexByName(c)};"></span>`).join('')}
-                        </div>
-                    </div>
+            <article onclick="openProductModal('${p.id}')" class="group bg-brand-card border border-brand-border hover:border-brand-cyan/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all hover:-translate-y-1 shadow-xl">
+                <div class="relative aspect-square overflow-hidden bg-brand-surface">
+                    <img src="${img}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    <span class="absolute top-3 left-3 bg-black/75 backdrop-blur-sm border border-brand-yellow/40 text-brand-yellow text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
+                        <i class="fa-regular fa-clock"></i> ${delivery}
+                    </span>
                 </div>
-                <div class="p-4 pt-0">
-                    <div class="bg-brand-surface border border-brand-border rounded-xl p-3 mb-3 flex items-center justify-between">
-                        <div>
-                            <span class="text-[10px] text-gray-400 block">USD</span>
-                            <span class="font-display font-bold text-lg text-white">${formatUSD(p.priceUSD)}</span>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-[10px] text-brand-cyan block">${rate.name}</span>
-                            <span class="font-bold text-sm text-brand-yellow">${formatVES(p.priceUSD)}</span>
-                        </div>
+                <div class="p-4 flex flex-col flex-grow gap-2">
+                    <span class="text-[10px] uppercase tracking-wider text-brand-cyan font-semibold">${p.category}</span>
+                    <h3 class="font-display font-bold text-white text-base leading-snug line-clamp-1">${p.name}</h3>
+                    <p class="text-xs text-gray-400 line-clamp-3 leading-relaxed">${p.description || ''}</p>
+                    <div class="flex items-center gap-1.5 text-[11px] text-amber-300/90 mt-auto pt-1">
+                        <i class="fa-solid fa-truck-fast"></i>
+                        <span>Impresión + entrega: <strong>${delivery}</strong></span>
                     </div>
-                    <button class="w-full bg-brand-surface group-hover:bg-brand-cyan text-white group-hover:text-brand-bg border border-brand-border font-bold text-xs py-2.5 rounded-xl transition-all">
-                        Elegir Color y Pedir →
-                    </button>
+                    <div class="flex items-end justify-between border-t border-brand-border pt-3 mt-1">
+                        <div>
+                            <span class="font-display font-bold text-lg text-white">$${Number(p.price_usd).toFixed(2)}</span>
+                            <span class="block text-[11px] font-semibold text-brand-cyan">${formatVES(p.price_usd)} Bs.</span>
+                        </div>
+                        <span class="bg-brand-cyan/15 text-brand-cyan text-xs font-bold px-3 py-1.5 rounded-lg group-hover:bg-brand-cyan group-hover:text-brand-bg transition-all">Ver pieza</span>
+                    </div>
                 </div>
             </article>
         `;
     }).join('');
 }
 
-// ----------------------------------------------------------------------------
-// 4. MODAL DE PRODUCTO Y COMPRA DIRECTA A WHATSAPP
-// ----------------------------------------------------------------------------
-let currentProductId = null;
-let selectedColor = "";
-let selectedQty = 1;
-
+// ============================================================================
+// MODAL DE PRODUCTO
+// ============================================================================
 function openProductModal(id) {
     const p = appState.products.find(x => x.id === id);
     if (!p) return;
-    currentProductId = id;
-    selectedColor = getProductActiveColors(p)[0] || "Estándar";
-    selectedQty = 1;
-    renderProductModal();
-    document.getElementById('product-modal').classList.remove('hidden');
+    const modal = document.getElementById('product-modal');
+    const content = document.getElementById('product-modal-content');
+    const colors = (p.colors && p.colors.length) ? p.colors : appState.colors.map(c => c.name);
+    appState.modalSelectedColor = colors[0] || 'A convenir';
+
+    const mainImg = (p.images && p.images[0]) ? p.images[0] : 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
+    const delivery = p.delivery_time || 'A convenir';
+
+    content.innerHTML = `
+        <div class="bg-brand-bg p-4 flex flex-col gap-3">
+            <img id="modal-main-img" src="${mainImg}" alt="${p.name}" class="w-full aspect-square object-cover rounded-xl border border-brand-border">
+            ${(p.images && p.images.length > 1) ? `
+                <div class="flex gap-2 overflow-x-auto pb-1">
+                    ${p.images.map(u => `<img src="${u}" onclick="document.getElementById('modal-main-img').src='${u}'" class="w-16 h-16 object-cover rounded-lg border border-brand-border hover:border-brand-cyan cursor-pointer">`).join('')}
+                </div>` : ''}
+        </div>
+        <div class="p-6 flex flex-col gap-4">
+            <div>
+                <span class="text-xs uppercase tracking-wider text-brand-cyan font-bold">${p.category}</span>
+                <h2 class="font-display font-bold text-2xl text-white mt-1">${p.name}</h2>
+            </div>
+
+            <div class="bg-brand-card border border-brand-border rounded-xl p-3 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] uppercase text-gray-400 font-semibold block">Precio USD</span>
+                    <span class="font-display font-bold text-2xl text-white">$${Number(p.price_usd).toFixed(2)}</span>
+                </div>
+                <div class="text-right">
+                    <span class="text-[10px] uppercase text-gray-400 font-semibold block">${getActiveRate().name}</span>
+                    <span class="font-display font-bold text-lg text-brand-cyan">${formatVES(p.price_usd)} Bs.</span>
+                </div>
+            </div>
+
+            <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-xs text-amber-200 flex items-start gap-2">
+                <i class="fa-regular fa-clock mt-0.5 text-brand-yellow"></i>
+                <span><strong>Tiempo estimado: ${delivery}.</strong> Incluye impresión bajo pedido, acabado y entrega.</span>
+            </div>
+
+            <div>
+                <span class="text-xs font-bold uppercase text-gray-300 block mb-2">Color disponible</span>
+                <div class="flex flex-wrap gap-2">
+                    ${colors.map((c, idx) => `
+                        <button type="button" onclick="selectModalColor(this, '${c.replace(/'/g, "\\'")}')"
+                            class="modal-color-btn px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer
+                            ${idx === 0 ? 'bg-brand-cyan text-brand-bg border-brand-cyan' : 'bg-brand-card text-gray-300 border-brand-border'}">
+                            ${c}
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div class="text-xs sm:text-sm text-gray-300 leading-relaxed whitespace-pre-line border-t border-brand-border pt-3">${p.description || ''}</div>
+
+            <button onclick="orderProductWhatsApp('${p.id}')" class="mt-auto w-full bg-green-500 hover:bg-green-400 text-brand-bg font-display font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all">
+                <i class="fa-brands fa-whatsapp text-xl"></i> Comprar por WhatsApp
+            </button>
+        </div>
+    `;
+
+    modal.classList.remove('hidden');
+}
+
+function selectModalColor(btn, color) {
+    appState.modalSelectedColor = color;
+    document.querySelectorAll('.modal-color-btn').forEach(b => {
+        b.classList.remove('bg-brand-cyan', 'text-brand-bg', 'border-brand-cyan');
+        b.classList.add('bg-brand-card', 'text-gray-300', 'border-brand-border');
+    });
+    btn.classList.remove('bg-brand-card', 'text-gray-300', 'border-brand-border');
+    btn.classList.add('bg-brand-cyan', 'text-brand-bg', 'border-brand-cyan');
 }
 
 function closeProductModal() {
     document.getElementById('product-modal').classList.add('hidden');
 }
 
-function renderProductModal() {
-    const p = appState.products.find(x => x.id === currentProductId);
+function orderProductWhatsApp(id) {
+    const p = appState.products.find(x => x.id === id);
     if (!p) return;
-    const rate = getActiveRate();
-    const totalUSD = p.priceUSD * selectedQty;
-    const img = p.images[0] || "https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D";
-
-    document.getElementById('product-modal-content').innerHTML = `
-        <div class="p-5 bg-brand-bg/60 border-r border-brand-border flex flex-col justify-between">
-            <img src="${img}" class="w-full aspect-square object-cover rounded-2xl border border-brand-border mb-4">
-            <div>
-                <h4 class="font-display font-bold text-sm text-white mb-2">Reseñas (${p.reviews.length})</h4>
-                <div class="space-y-2 max-h-36 overflow-y-auto mb-3">
-                    ${p.reviews.map(r => `
-                        <div class="bg-brand-card border border-brand-border rounded-xl p-2.5 text-xs">
-                            <div class="flex justify-between font-bold text-white"><span>${r.author}</span><span class="text-brand-yellow">${'★'.repeat(r.rating)}</span></div>
-                            <p class="text-gray-300 mt-1">${r.comment}</p>
-                        </div>
-                    `).join('') || '<p class="text-xs text-gray-500">Sin reseñas aún.</p>'}
-                </div>
-                <form onsubmit="submitReview(event)" class="flex gap-2">
-                    <input type="text" id="rev-author" required placeholder="Tu nombre" class="w-28 bg-brand-surface border border-brand-border rounded-lg px-2 py-1.5 text-xs text-white">
-                    <select id="rev-rating" class="bg-brand-surface border border-brand-border rounded-lg px-2 py-1.5 text-xs text-brand-yellow font-bold">
-                        <option value="5">5★</option><option value="4">4★</option><option value="3">3★</option>
-                    </select>
-                    <input type="text" id="rev-comment" required placeholder="Tu opinión..." class="flex-1 bg-brand-surface border border-brand-border rounded-lg px-2 py-1.5 text-xs text-white">
-                    <button type="submit" class="bg-brand-cyan text-brand-bg font-bold text-xs px-3 rounded-lg cursor-pointer">Enviar</button>
-                </form>
-            </div>
-        </div>
-        <div class="p-6 flex flex-col justify-between">
-            <div>
-                <span class="text-xs font-bold text-brand-cyan uppercase">${p.category}</span>
-                <h3 class="font-display font-bold text-2xl text-white mt-1 mb-3">${p.name}</h3>
-                <div class="bg-brand-yellow/10 border border-brand-yellow/40 rounded-xl p-3 mb-4 text-xs text-brand-yellow leading-relaxed">
-                    <strong><i class="fa-solid fa-clock mr-1"></i>Tiempo total estimado: ${p.deliveryTime}</strong><br>
-                    Incluye impresión 3D bajo pedido, acabado y entrega.
-                </div>
-                <p class="text-sm text-gray-300 mb-5 leading-relaxed whitespace-pre-line">${p.description}</p>
-                <div class="mb-4">
-                    <span class="block text-xs text-gray-400 uppercase font-bold mb-2">Color: <strong class="text-white">${selectedColor}</strong></span>
-                    <div class="flex flex-wrap gap-2">
-                        ${getProductActiveColors(p).map(c => `
-                            <button type="button" onclick="selectedColor='${c}';renderProductModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 cursor-pointer ${
-                                selectedColor === c ? 'bg-brand-cyan text-brand-bg border-brand-cyan font-bold' : 'bg-brand-card text-gray-300 border-brand-border'
-                            }">
-                                <span class="w-3 h-3 rounded-full" style="background-color:${getColorHexByName(c)};"></span>${c}
-                            </button>
-                        `).join('')}
-                    </div>
-                </div>
-                <div class="mb-6 flex items-center gap-3">
-                    <span class="text-xs text-gray-400 uppercase font-bold">Cantidad:</span>
-                    <button onclick="selectedQty=Math.max(1,selectedQty-1);renderProductModal()" class="w-8 h-8 bg-brand-card rounded-lg font-bold cursor-pointer">-</button>
-                    <span class="font-bold">${selectedQty}</span>
-                    <button onclick="selectedQty++;renderProductModal()" class="w-8 h-8 bg-brand-card rounded-lg font-bold cursor-pointer">+</button>
-                </div>
-            </div>
-            <div class="pt-4 border-t border-brand-border">
-                <div class="flex justify-between items-end mb-4">
-                    <div><span class="text-xs text-gray-400 block">Total USD</span><span class="font-display font-bold text-3xl text-white">${formatUSD(totalUSD)}</span></div>
-                    <div class="text-right"><span class="text-xs text-brand-cyan block">${rate.name}</span><span class="font-display font-bold text-xl text-brand-yellow">${formatVES(totalUSD)}</span></div>
-                </div>
-                <button onclick="checkoutWhatsApp()" class="w-full bg-green-500 hover:bg-green-400 text-brand-bg font-display font-bold py-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer">
-                    <i class="fa-brands fa-whatsapp text-2xl"></i> Terminar Compra en WhatsApp
-                </button>
-            </div>
-        </div>
-    `;
-}
-
-async function submitReview(e) {
-    e.preventDefault();
-    const author = document.getElementById('rev-author').value.trim();
-    const rating = parseInt(document.getElementById('rev-rating').value, 10);
-    const comment = document.getElementById('rev-comment').value.trim();
-
-    await supabaseClient.from('resenas').insert([{ product_id: currentProductId, author, rating, comment }]);
-    await fetchProducts();
-    renderProductModal();
-    renderProductsGrid();
-    showToast("¡Reseña publicada!");
-}
-
-function checkoutWhatsApp() {
-    const p = appState.products.find(x => x.id === currentProductId);
-    const rate = getActiveRate();
-    const totalUSD = formatUSD(p.priceUSD * selectedQty);
-    const totalVES = formatVES(p.priceUSD * selectedQty);
-
-    const msg = `¡Hola *DTI.STORE3D*! 👋 Quiero pedir:\n\n` +
-        `🧊 *Producto:* ${p.name}\n` +
-        `🎨 *Color:* ${selectedColor}\n` +
-        `📦 *Cantidad:* ${selectedQty}\n` +
-        `💵 *Total USD:* ${totalUSD}\n` +
-        `🇻🇪 *Total Bs. (${rate.name}):* ${totalVES}\n` +
-        `⏳ *Tiempo hábil:* ${p.deliveryTime}`;
-
+    const msg = `¡Hola DTI.STORE3D! Quiero pedir:\n\n• *Pieza:* ${p.name}\n• *Color:* ${appState.modalSelectedColor}\n• *Precio:* $${Number(p.price_usd).toFixed(2)} (${formatVES(p.price_usd)} Bs. a ${getActiveRate().name})\n• *Tiempo estimado:* ${p.delivery_time}`;
     window.open(`https://wa.me/${appState.whatsappNumber}?text=${encodeURIComponent(msg)}`, '_blank');
 }
 
-function openCustomOrderWhatsApp(summary = "") {
-    const text = summary
-        ? `¡Hola *DTI.STORE3D*! 👋 Vengo del Asesor IA:\n\n${summary}`
-        : `¡Hola *DTI.STORE3D*! 👋 Quiero cotizar una pieza personalizada en 3D.`;
-    window.open(`https://wa.me/${appState.whatsappNumber}?text=${encodeURIComponent(text)}`, '_blank');
+function openCustomOrderWhatsApp() {
+    const msg = "¡Hola DTI.STORE3D! Tengo una idea de impresión 3D personalizada y me gustaría cotizarla.";
+    window.open(`https://wa.me/${appState.whatsappNumber}?text=${encodeURIComponent(msg)}`, '_blank');
 }
 
-// ----------------------------------------------------------------------------
-// 5. PANEL ADMIN CON AUTENTICACIÓN Y STORAGE REAL DE SUPABASE
-// ----------------------------------------------------------------------------
-function openAdminModal() {
-    document.getElementById('admin-modal').classList.remove('hidden');
-    updateAdminUI();
-}
-
-function closeAdminModal() {
-    document.getElementById('admin-modal').classList.add('hidden');
-}
-
-function updateAdminUI() {
-    document.getElementById('admin-login-view').classList.toggle('hidden', appState.isAdminLoggedIn);
-    document.getElementById('admin-dashboard-view').classList.toggle('hidden', !appState.isAdminLoggedIn);
-    document.getElementById('admin-logout-btn').classList.toggle('hidden', !appState.isAdminLoggedIn);
-    if (appState.isAdminLoggedIn) renderAdminDashboard();
-}
-
-document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const email = document.getElementById('admin-email').value.trim();
-    const password = document.getElementById('admin-password').value.trim();
-
-    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-    if (error) {
-        showToast("Error de acceso: " + error.message, "error");
-    } else {
-        appState.isAdminLoggedIn = true;
-        showToast("Sesión de Administrador iniciada");
-        updateAdminUI();
-    }
-});
-
-async function adminLogout() {
-    await supabaseClient.auth.signOut();
-    appState.isAdminLoggedIn = false;
-    updateAdminUI();
-    closeAdminModal();
-}
-
-function switchAdminTab(tab) {
-    ['rates', 'colors', 'products', 'sales', 'reviews'].forEach(t => {
-        document.getElementById(`admin-tab-${t}`).classList.add('hidden');
-        const btn = document.getElementById(`tab-btn-${t}`);
-        if (btn) {
-            btn.className = t === tab
-                ? 'admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-cyan text-brand-bg cursor-pointer transition-all'
-                : 'admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 border border-brand-border cursor-pointer transition-all';
-        }
-    });
-    document.getElementById(`admin-tab-${tab}`).classList.remove('hidden');
-    if (tab === 'sales') fetchSales();
-}
-
-function populateAdminCategorySelect(selected = "") {
-    const sel = document.getElementById('prod-category');
-    sel.innerHTML = CATEGORIES.filter(c => c.name !== "Todos").map(c =>
-        `<option value="${c.name}" ${c.name === selected ? 'selected' : ''}>${c.name}</option>`
-    ).join('');
-}
-
-function renderAdminDashboard() {
-    const activeRate = getActiveRate();
-    const kpiProds = document.getElementById('kpi-products-count');
-    const kpiColors = document.getElementById('kpi-colors-count');
-    const kpiRate = document.getElementById('kpi-active-rate');
-    const kpiWa = document.getElementById('kpi-whatsapp');
-
-    if (kpiProds) kpiProds.textContent = appState.products.length;
-    if (kpiColors) kpiColors.textContent = appState.colorStock.filter(c => c.in_stock).length;
-    if (kpiRate) kpiRate.textContent = `${Number(activeRate.value).toFixed(2)} Bs.`;
-    if (kpiWa) kpiWa.textContent = appState.whatsappNumber;
-
-    document.getElementById('admin-rates-list').innerHTML = appState.rates.map(r => `
-        <div class="flex items-center justify-between gap-2 bg-brand-surface p-3 rounded-xl border border-brand-border">
-            <span class="font-bold text-sm text-white truncate">${r.name}</span>
-            <div class="flex items-center gap-2">
-                <input type="number" step="0.01" value="${r.value}" onchange="updateRateDB('${r.id}', this.value)" class="w-24 sm:w-28 bg-brand-card border border-brand-border rounded-lg px-2.5 py-1.5 text-right font-bold text-brand-yellow focus:outline-none focus:border-brand-cyan">
-                <span class="text-[11px] text-gray-400">Bs.</span>
-                <button type="button" onclick="deleteRateDB('${r.id}')" class="text-red-400 hover:bg-red-500/15 p-2 rounded-lg cursor-pointer transition-colors" title="Eliminar tasa">
-                    <i class="fa-solid fa-trash text-xs"></i>
-                </button>
-            </div>
-        </div>
-    `).join('') || '<p class="text-xs text-gray-400">No hay tasas registradas aún. Pulsa "Sync BCV".</p>';
-
-    document.getElementById('admin-whatsapp-input').value = appState.whatsappNumber;
-
-    document.getElementById('admin-colors-list').innerHTML = appState.colorStock.map(c => `
-        <div class="flex items-center justify-between bg-brand-surface p-2.5 rounded-xl border border-brand-border">
-            <div class="flex items-center gap-2">
-                <span class="w-5 h-5 rounded-full" style="background-color:${c.hex};"></span>
-                <span class="text-xs font-bold">${c.name}</span>
-            </div>
-            <button onclick="toggleColorDB('${c.id}', ${!c.in_stock})" class="text-[11px] px-2 py-1 rounded-lg font-bold cursor-pointer ${c.in_stock ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">
-                ${c.in_stock ? 'En Stock' : 'Agotado'}
-            </button>
-        </div>
-    `).join('');
-
-    document.getElementById('prod-colors-selector').innerHTML = appState.colorStock.filter(c => c.in_stock).map(c => `
-        <label class="inline-flex items-center gap-1 bg-brand-card px-2 py-1 rounded-lg text-xs cursor-pointer">
-            <input type="checkbox" name="prod-color-opt" value="${c.name}" checked>
-            <span class="w-2.5 h-2.5 rounded-full" style="background-color:${c.hex};"></span>${c.name}
-        </label>
-    `).join('');
-
-    document.getElementById('admin-prod-count').textContent = appState.products.length;
-    document.getElementById('admin-products-list').innerHTML = appState.products.map(p => `
-        <div class="flex items-center justify-between bg-brand-surface p-3 rounded-xl border border-brand-border">
-            <div>
-                <span class="text-[10px] text-brand-cyan uppercase font-bold">${p.category}</span>
-                <h5 class="font-bold text-sm text-white">${p.name} (${formatUSD(p.priceUSD)})</h5>
-            </div>
-            <button onclick="deleteProductDB('${p.id}')" class="text-red-400 hover:bg-red-500/10 p-2 rounded-lg cursor-pointer"><i class="fa-solid fa-trash"></i></button>
-        </div>
-    `).join('');
-
-    renderSalesList();
-}
-
-async function fetchSales() {
-    const { data, error } = await supabaseClient
-        .from('movimientos_caja')
-        .select('*')
-        .order('created_at', { ascending: false });
-    if (error) {
-        showToast("Error al cargar ventas: " + error.message, "error");
-        return;
-    }
-    appState.sales = data || [];
-    renderSalesList();
-}
-
-function renderSalesList() {
-    const listEl = document.getElementById('admin-sales-list');
-    if (!listEl) return;
-
-    let totalIn = 0;
-    let totalOut = 0;
-    appState.sales.forEach(s => {
-        if (s.tipo === 'ingreso') totalIn += Number(s.monto_usd);
-        else totalOut += Number(s.monto_usd);
-    });
-
-    const inEl = document.getElementById('sales-total-in');
-    const outEl = document.getElementById('sales-total-out');
-    const netEl = document.getElementById('sales-net-balance');
-    const countEl = document.getElementById('sales-count');
-
-    if (inEl) inEl.textContent = formatUSD(totalIn);
-    if (outEl) outEl.textContent = formatUSD(totalOut);
-    if (netEl) netEl.textContent = formatUSD(totalIn - totalOut);
-    if (countEl) countEl.textContent = appState.sales.length;
-
-    if (!appState.sales.length) {
-        listEl.innerHTML = '<p class="text-xs text-gray-400 py-6 text-center">No hay ventas ni gastos registrados aún.</p>';
-        return;
-    }
-
-    listEl.innerHTML = appState.sales.map(s => {
-        const isIn = s.tipo === 'ingreso';
-        const fecha = new Date(s.created_at).toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric' });
-        return `
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-brand-surface p-3 rounded-xl border ${isIn ? 'border-green-500/20' : 'border-red-500/20'}">
-                <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${isIn ? 'bg-green-500/15 text-green-400' : 'bg-red-500/15 text-red-400'}">${isIn ? 'INGRESO' : 'EGRESO'}</span>
-                        <span class="text-[11px] font-semibold text-white">${s.cliente}</span>
-                        ${s.telefono ? `<span class="text-[10px] text-gray-400">${s.telefono}</span>` : ''}
-                        <span class="text-[10px] text-gray-500">• ${fecha}</span>
-                    </div>
-                    <p class="text-xs text-gray-300 mt-1">${s.concepto} • <span class="text-brand-cyan">${s.metodo_pago}</span> • <span class="text-brand-yellow">${s.estado}</span></p>
-                </div>
-                <div class="flex items-center justify-between sm:justify-end gap-3">
-                    <div class="text-right">
-                        <span class="font-display font-bold text-sm ${isIn ? 'text-green-400' : 'text-red-400'}">${isIn ? '+' : '-'}${formatUSD(s.monto_usd)}</span>
-                        <span class="text-[10px] text-gray-400 block">Bs. ${Number(s.monto_ves || 0).toLocaleString('es-VE', { minimumFractionDigits: 2 })}</span>
-                    </div>
-                    <button onclick="deleteSaleDB('${s.id}')" class="text-red-400 hover:bg-red-500/10 p-2 rounded-lg cursor-pointer" title="Eliminar"><i class="fa-solid fa-trash text-xs"></i></button>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
-const saleForm = document.getElementById('sale-form');
-if (saleForm) {
-    saleForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const tipo = document.getElementById('sale-type').value;
-        const cliente = document.getElementById('sale-client').value.trim();
-        const telefono = document.getElementById('sale-phone').value.trim();
-        const concepto = document.getElementById('sale-concept').value.trim();
-        const monto_usd = parseFloat(document.getElementById('sale-usd').value);
-        const metodo_pago = document.getElementById('sale-method').value;
-        const estado = document.getElementById('sale-status').value;
-        const rate = getActiveRate();
-        const monto_ves = Number((monto_usd * Number(rate.value)).toFixed(2));
-
-        const { error } = await supabaseClient.from('movimientos_caja').insert([{
-            tipo, cliente, telefono, concepto, monto_usd, monto_ves, metodo_pago, estado
-        }]);
-        if (error) {
-            showToast("Error al guardar movimiento: " + error.message, "error");
-            return;
-        }
-        e.target.reset();
-        await fetchSales();
-        showToast(tipo === 'ingreso' ? "¡Venta registrada en caja!" : "Gasto registrado en caja");
-    });
-}
-
-async function deleteSaleDB(id) {
-    const { error } = await supabaseClient.from('movimientos_caja').delete().eq('id', id);
-    if (error) {
-        showToast("Error al eliminar: " + error.message, "error");
-        return;
-    }
-    await fetchSales();
-    showToast("Movimiento eliminado");
-}
-
-async function updateRateDB(id, val) {
-    const numVal = parseFloat(val);
-    if (isNaN(numVal) || numVal <= 0) {
-        showToast("Ingresa un valor de tasa válido", "error");
-        return;
-    }
-    const { error } = await supabaseClient.from('tasas_cambio').update({ value: numVal, updated_at: new Date().toISOString() }).eq('id', id);
-    if (error) {
-        showToast("Error al guardar tasa: " + error.message, "error");
-        return;
-    }
-    await fetchRates();
-    renderRateSelector();
-    renderProductsGrid();
-    renderAdminDashboard();
-    showToast("Tasa actualizada en la nube");
-}
-
-async function deleteRateDB(id) {
-    const { error } = await supabaseClient.from('tasas_cambio').delete().eq('id', id);
-    if (error) {
-        showToast("Error al eliminar tasa: " + error.message, "error");
-        return;
-    }
-    if (appState.selectedRateId === id) {
-        appState.selectedRateId = null;
-    }
-    await fetchRates();
-    renderRateSelector();
-    renderProductsGrid();
-    renderAdminDashboard();
-    showToast("Tasa eliminada");
-}
-
-async function syncLiveBCVRates(silent = false) {
-    const btn = document.getElementById('btn-sync-bcv');
-    if (btn && !silent) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sincronizando...';
-    }
-    try {
-        const res = await fetch('https://ve.dolarapi.com/v1/dolares');
-        if (!res.ok) throw new Error('No se pudo conectar con la API del BCV');
-        const list = await res.json();
-        const oficial = list.find(d => d.fuente === 'oficial');
-        const paralelo = list.find(d => d.fuente === 'paralelo');
-
-        if (oficial && oficial.promedio) {
-            const bcvRow = appState.rates.find(r => r.name.toLowerCase().includes('bcv'));
-            if (bcvRow) {
-                await supabaseClient.from('tasas_cambio').update({ value: Number(oficial.promedio.toFixed(2)), updated_at: new Date().toISOString() }).eq('id', bcvRow.id);
-            } else {
-                await supabaseClient.from('tasas_cambio').insert([{ name: 'Tasa BCV', value: Number(oficial.promedio.toFixed(2)) }]);
-            }
-        }
-
-        if (paralelo && paralelo.promedio) {
-            const parRow = appState.rates.find(r => r.name.toLowerCase().includes('paralelo'));
-            if (parRow) {
-                await supabaseClient.from('tasas_cambio').update({ value: Number(paralelo.promedio.toFixed(2)), updated_at: new Date().toISOString() }).eq('id', parRow.id);
-            } else {
-                await supabaseClient.from('tasas_cambio').insert([{ name: 'Tasa Paralelo', value: Number(paralelo.promedio.toFixed(2)) }]);
-            }
-        }
-
-        await fetchRates();
-        renderRateSelector();
-        renderProductsGrid();
-        if (appState.isAdminLoggedIn) renderAdminDashboard();
-        if (!silent) showToast("¡Tasa oficial del BCV sincronizada!");
-    } catch (err) {
-        if (!silent) showToast("Error al sincronizar BCV: " + err.message, "error");
-    } finally {
-        if (btn && !silent) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Sync BCV';
-        }
-    }
-}
-
-document.getElementById('add-rate-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const name = document.getElementById('new-rate-name').value.trim();
-    const value = parseFloat(document.getElementById('new-rate-value').value);
-    const { error } = await supabaseClient.from('tasas_cambio').insert([{ name, value }]);
-    if (error) {
-        showToast("Error al añadir tasa: " + error.message, "error");
-        return;
-    }
-    e.target.reset();
-    await fetchRates();
-    renderRateSelector();
-    renderAdminDashboard();
-    showToast("Tasa añadida en Supabase");
-});
-
-async function saveWhatsAppConfig() {
-    let num = document.getElementById('admin-whatsapp-input').value.replace(/\D/g, '');
-    if (num.startsWith('0')) num = '58' + num.slice(1);
-    if (num.length < 10) {
-        showToast("Ingresa un número válido (ej. 584128920723)", "error");
-        return;
-    }
-    const { error } = await supabaseClient.from('config_tienda').upsert({
-        id: 1,
-        whatsapp_number: num,
-        updated_at: new Date().toISOString()
-    });
-    if (error) {
-        showToast("Error al guardar WhatsApp: " + error.message, "error");
-        return;
-    }
-    appState.whatsappNumber = num;
-    renderAdminDashboard();
-    showToast("WhatsApp guardado: +" + num);
-}
-
-document.getElementById('add-stock-color-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const name = document.getElementById('stock-color-name').value.trim();
-    const hex = document.getElementById('stock-color-hex').value;
-    const material = document.getElementById('stock-color-material').value;
-    await supabaseClient.from('stock_colores').insert([{ name, hex, material, in_stock: true }]);
-    await fetchColorStock();
-    renderAdminDashboard();
-    renderProductsGrid();
-    showToast("Color añadido al inventario");
-});
-
-async function toggleColorDB(id, status) {
-    await supabaseClient.from('stock_colores').update({ in_stock: status }).eq('id', id);
-    await fetchColorStock();
-    renderAdminDashboard();
-    renderProductsGrid();
-}
-
-function handleImageUpload(e) {
-    appState.uploadedFilesTemp = Array.from(e.target.files);
-    const grid = document.getElementById('upload-preview-grid');
-    grid.innerHTML = appState.uploadedFilesTemp.map(file =>
-        `<img src="${URL.createObjectURL(file)}" class="w-full aspect-square object-cover rounded-lg border border-brand-border">`
-    ).join('');
-}
-
-document.getElementById('product-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const name = document.getElementById('prod-name').value.trim();
-    const category = document.getElementById('prod-category').value;
-    const price_usd = parseFloat(document.getElementById('prod-price').value);
-    const delivery_time = document.getElementById('prod-delivery').value.trim();
-    const description = document.getElementById('prod-desc').value.trim();
-    const colors = Array.from(document.querySelectorAll('input[name="prod-color-opt"]:checked')).map(cb => cb.value);
-
-    const imageUrls = [];
-    for (const file of appState.uploadedFilesTemp) {
-        const fileName = `${Date.now()}-${file.name.replace(/\s+/g, '_')}`;
-        const { error } = await supabaseClient.storage.from('productos-3d').upload(fileName, file);
-        if (!error) {
-            const { data: pub } = supabaseClient.storage.from('productos-3d').getPublicUrl(fileName);
-            imageUrls.push(pub.publicUrl);
-        }
-    }
-
-    await supabaseClient.from('productos').insert([{
-        name, category, price_usd, delivery_time, colors, description, images: imageUrls
-    }]);
-
-    e.target.reset();
-    appState.uploadedFilesTemp = [];
-    document.getElementById('upload-preview-grid').innerHTML = '';
-    await fetchProducts();
-    renderCategoryFilters();
-    renderProductsGrid();
-    renderAdminDashboard();
-    showToast("¡Producto publicado en Supabase!");
-});
-
-async function deleteProductDB(id) {
-    await supabaseClient.from('productos').delete().eq('id', id);
-    await fetchProducts();
-    renderCategoryFilters();
-    renderProductsGrid();
-    renderAdminDashboard();
-}
-
-// ----------------------------------------------------------------------------
-// 6. COTIZADOR 3D INTELIGENTE (GEMINI VISION) + ASESOR VIRTUAL IA
-// ----------------------------------------------------------------------------
+// ============================================================================
+// COTIZADOR 3D CON IA (GEMINI VISION)
+// ============================================================================
 function openQuoteModal() {
     populateQuoteColors();
     document.getElementById('quote-modal').classList.remove('hidden');
@@ -832,172 +498,482 @@ function closeQuoteModal() {
 function populateQuoteColors() {
     const sel = document.getElementById('quote-color');
     if (!sel) return;
-    const colors = getAvailableStockColorNames();
-    const list = colors.length ? colors : ["Negro Mate", "Blanco", "Azul Cian", "Amarillo", "Otro a consultar"];
-    sel.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join('');
+    if (appState.colors.length) {
+        sel.innerHTML = appState.colors.map(c => `<option value="${c.name} (${c.material})">${c.name} (${c.material})</option>`).join('');
+    } else {
+        sel.innerHTML = `<option value="Blanco PLA+">Blanco PLA+</option><option value="Negro Mate PLA+">Negro Mate PLA+</option>`;
+    }
 }
 
 function previewQuoteImage(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    document.getElementById('quote-file-label').textContent = file.name;
+    const label = document.getElementById('quote-file-label');
+    const preview = document.getElementById('quote-image-preview');
+    if (label) label.textContent = file.name;
+
     const reader = new FileReader();
-    reader.onload = () => {
-        const result = reader.result;
-        const preview = document.getElementById('quote-image-preview');
-        preview.src = result;
+    reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        preview.src = dataUrl;
         preview.classList.remove('hidden');
-        const parts = result.split(',');
-        appState.quoteImageBase64 = parts[1];
         appState.quoteImageMime = file.type || 'image/jpeg';
+        appState.quoteImageBase64 = dataUrl.split(',')[1];
     };
     reader.readAsDataURL(file);
 }
 
-const aiQuoteForm = document.getElementById('ai-quote-form');
-if (aiQuoteForm) {
-    aiQuoteForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const desc = document.getElementById('quote-desc').value.trim();
-        const size = document.getElementById('quote-size').value;
-        const color = document.getElementById('quote-color').value;
-        const btn = document.getElementById('btn-submit-quote');
-        const resBox = document.getElementById('quote-result-box');
-        const resText = document.getElementById('quote-result-text');
-        const rate = getActiveRate();
-
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analizando pieza con IA...';
-
-        try {
-            const userParts = [{
-                text: `Cotiza esta pieza 3D para un cliente en Venezuela:\n- Descripción: ${desc}\n- Tamaño: ${size}\n- Color elegido: ${color}\n- Tasa activa (${rate.name}): ${Number(rate.value).toFixed(2)} Bs/USD.`
-            }];
-            if (appState.quoteImageBase64) {
-                userParts.push({
-                    inlineData: {
-                        mimeType: appState.quoteImageMime || 'image/jpeg',
-                        data: appState.quoteImageBase64
-                    }
-                });
-            }
-
-            const sysPrompt = `Eres el Cotizador Oficial de DTI.STORE3D en Venezuela. Responde en español, claro, persuasivo y estructurado.
-SIEMPRE debes dar un estimado/estipulado aproximado (nunca evadas dar un precio):
-1. Precio estipulado en USD (un rango realista según el tamaño y complejidad, ej: $5 - $8 para pequeño, $10 - $18 para mediano, $20 - $35 para grande, $35+ para extra grande) y su equivalente exacto en Bolívares usando la tasa ${Number(rate.value).toFixed(2)} Bs/USD (${rate.name}).
-2. Tiempo estimado de impresión + acabado + entrega (incluye SIEMPRE un margen realista por posibles cortes eléctricos en Venezuela, ej. 2 a 5 días hábiles según tamaño).
-3. Material recomendado (PLA+, PLA Silk, PETG o Resina HD) y por qué.
-4. Por último, dile SIEMPRE que escriba a nuestro WhatsApp para confirmar y darle el precio exacto.`;
-
-            const res = await fetch('/api/chat', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ role: 'user', parts: userParts }],
-                    systemInstruction: { parts: [{ text: sysPrompt }] }
-                })
-            });
-
-            const data = await res.json();
-            if (!res.ok) {
-                throw new Error(data.error || 'Error en el servidor IA');
-            }
-            const reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!reply) {
-                throw new Error('Gemini no devolvió texto.');
-            }
-
-            appState.lastQuoteText = `Cotización IA:\n• Pieza: ${desc}\n• Tamaño: ${size}\n• Color: ${color}\n\n${reply}`;
-            resText.textContent = reply;
-            resBox.classList.remove('hidden');
-        } catch (err) {
-            resText.textContent = `⚠️ Error al conectar con la IA: ${err.message}\n\n(Verifica que GEMINI_API_KEY esté guardada en Vercel -> Settings -> Environment Variables y vuelve a desplegar).`;
-            resBox.classList.remove('hidden');
-            showToast("Error IA: " + err.message, "error");
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-sparkles"></i> Calcular Cotización con IA';
-        }
-    });
-}
-
-function sendQuoteToWhatsApp() {
-    openCustomOrderWhatsApp(appState.lastQuoteText || "Quiero cotizar una pieza personalizada 3D.");
-}
-
-function toggleAIChat() {
-    const win = document.getElementById('ai-chat-window');
-    const teaser = document.getElementById('ai-chat-teaser');
-    if (teaser) teaser.classList.add('hidden');
-    win.classList.toggle('hidden');
-}
-
-document.getElementById('ai-chat-form').addEventListener('submit', async (e) => {
+async function handleQuoteSubmit(e) {
     e.preventDefault();
-    const input = document.getElementById('ai-chat-input');
-    const text = input.value.trim();
-    if (!text) return;
-    input.value = '';
+    const desc = document.getElementById('quote-desc').value.trim();
+    const size = document.getElementById('quote-size').value;
+    const color = document.getElementById('quote-color').value;
+    const btn = document.getElementById('btn-submit-quote');
+    const resultBox = document.getElementById('quote-result-box');
+    const resultText = document.getElementById('quote-result-text');
 
-    const box = document.getElementById('ai-chat-messages');
-    box.innerHTML += `<div class="ml-auto max-w-[85%] bg-brand-cyan text-brand-bg font-medium rounded-2xl rounded-tr-none p-3">${text}</div>`;
-    const typingId = 'typing-' + Date.now();
-    box.innerHTML += `<div id="${typingId}" class="mr-auto bg-brand-card border border-brand-border text-gray-400 rounded-2xl p-3 text-xs"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Pensando...</div>`;
-    box.scrollTop = box.scrollHeight;
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Analizando con Gemini IA...`;
 
-    appState.chatHistory.push({ role: 'user', parts: [{ text }] });
+    const activeRate = getActiveRate();
+    const systemPrompt = `Eres el cotizador oficial de DTI.STORE3D en Venezuela. Tasa activa: ${activeRate.name} = ${activeRate.value} Bs/USD.
+Tu tarea es dar SIEMPRE un **estimado aproximado realista en USD y Bs.**, recomendar el material (PLA+, PLA Silk, PETG o Resina HD), y calcular el **tiempo estimado de impresión + acabado + entrega tomando en cuenta el contexto real de Venezuela (margen de seguridad por posibles cortes eléctricos)**.
+Al final, indica siempre de forma amable que para confirmar el **precio exacto** debe escribirnos a WhatsApp.`;
+
+    const parts = [{
+        text: `Cotiza esta pieza 3D:\n- Descripción: ${desc}\n- Tamaño aproximado: ${size}\n- Color deseado: ${color}`
+    }];
+
+    if (appState.quoteImageBase64) {
+        parts.push({
+            inlineData: {
+                mimeType: appState.quoteImageMime || 'image/jpeg',
+                data: appState.quoteImageBase64
+            }
+        });
+    }
 
     try {
-        const rate = getActiveRate();
-        const catalogInfo = appState.products.length
-            ? appState.products.map(p => `${p.name} (${formatUSD(p.priceUSD)} / ${formatVES(p.priceUSD)}, entrega: ${p.deliveryTime})`).join('; ')
-            : 'Catálogo en constante actualización bajo pedido';
-        const sysText = `Eres el Asesor Virtual de Ventas de DTI.STORE3D ("De tu imaginación 3D") en Venezuela.
-Personalidad: cercano, experto en impresión 3D, persuasivo e inteligente.
-Tasa activa: ${rate.name} = ${Number(rate.value).toFixed(2)} Bs/USD.
-Reglas:
-- Si el cliente pregunta por un precio o idea, SIEMPRE da un estipulado/rango aproximado en USD y en Bolívares (${rate.name}).
-- Todas las piezas se imprimen bajo pedido; considera tiempos realistas en Venezuela (incluyendo margen por posibles cortes de luz).
-- Catálogo actual: ${catalogInfo}.
-- Colores en stock: ${getAvailableStockColorNames().join(', ') || 'Consultar'}.
-- Al final de cada cotización o recomendación, invítalo siempre a escribir a WhatsApp para darle el precio exacto.`;
-
         const res = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                contents: appState.chatHistory.slice(-8),
-                systemInstruction: { parts: [{ text: sysText }] }
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: [{ role: 'user', parts }]
             })
         });
+
         const data = await res.json();
         if (!res.ok) {
-            throw new Error(data.error || 'Error en /api/chat');
+            throw new Error(data.error || `Error del servidor (${res.status})`);
         }
-        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!reply) {
-            throw new Error('Respuesta vacía de Gemini');
-        }
-        appState.chatHistory.push({ role: 'model', parts: [{ text: reply }] });
 
-        document.getElementById(typingId)?.remove();
-        box.innerHTML += `<div class="mr-auto max-w-[90%] bg-brand-card border border-brand-border text-gray-200 rounded-2xl rounded-tl-none p-3 leading-relaxed">${reply.replace(/\n/g, '<br>')}</div>`;
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No se recibió respuesta de Gemini.';
+        resultText.textContent = reply;
+        appState.lastQuoteSummary = `Hola DTI.STORE3D, quiero confirmar esta cotización IA:\n• Descripción: ${desc}\n• Tamaño: ${size}\n• Color: ${color}\n\nEstimado IA:\n${reply}`;
+        resultBox.classList.remove('hidden');
     } catch (err) {
-        document.getElementById(typingId)?.remove();
-        box.innerHTML += `<div class="mr-auto bg-red-950/80 border border-red-500/50 text-red-100 rounded-2xl p-3 text-xs">⚠️ <strong>Error IA:</strong> ${err.message}</div>`;
+        resultText.textContent = `⚠️ Error al conectar con la IA: ${err.message}\n\nPor favor verifica que GEMINI_API_KEY esté configurada en Vercel.`;
+        resultBox.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-sparkles"></i> Calcular Cotización con IA`;
+    }
+}
+
+function sendQuoteToWhatsApp() {
+    const msg = appState.lastQuoteSummary || "¡Hola DTI.STORE3D! Quiero confirmar una cotización de impresión 3D.";
+    window.open(`https://wa.me/${appState.whatsappNumber}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+// ============================================================================
+// CHAT ASESOR VIRTUAL IA
+// ============================================================================
+function toggleAIChat() {
+    const win = document.getElementById('ai-chat-window');
+    const teaser = document.getElementById('ai-chat-teaser');
+    if (teaser) teaser.classList.add('hidden');
+    if (win) win.classList.toggle('hidden');
+}
+
+async function handleAIChatSubmit(e) {
+    e.preventDefault();
+    const input = document.getElementById('ai-chat-input');
+    const box = document.getElementById('ai-chat-messages');
+    const userText = input.value.trim();
+    if (!userText) return;
+
+    input.value = '';
+    box.innerHTML += `<div class="bg-brand-cyan text-brand-bg font-medium rounded-2xl rounded-tr-none p-3 ml-8">${userText}</div>`;
+    box.scrollTop = box.scrollHeight;
+
+    const loadingId = 'ai-loading-' + Date.now();
+    box.innerHTML += `<div id="${loadingId}" class="bg-brand-card border border-brand-border rounded-2xl rounded-tl-none p-3 text-gray-400 mr-8"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Pensando...</div>`;
+    box.scrollTop = box.scrollHeight;
+
+    appState.chatHistory.push({ role: 'user', parts: [{ text: userText }] });
+
+    const activeRate = getActiveRate();
+    const catalogSummary = appState.products.slice(0, 15).map(p => `- ${p.name} ($${p.price_usd} USD / ${formatVES(p.price_usd)} Bs., ${p.delivery_time})`).join('\n');
+    const colorSummary = appState.colors.map(c => c.name).join(', ');
+
+    const systemPrompt = `Eres el asesor de ventas experto y persuasivo de DTI.STORE3D en Venezuela.
+Tasa activa: ${activeRate.name} = ${activeRate.value} Bs/USD.
+Colores en stock: ${colorSummary || 'Varios colores PLA+/PETG'}.
+Catálogo actual:\n${catalogSummary || 'Piezas personalizadas bajo pedido'}.
+Reglas:
+1. Sé cercano, inteligente y persuasivo.
+2. Si el cliente pregunta por un precio de algo personalizado, da siempre un **estimado aproximado en USD y Bs.** considerando tiempos y cortes de luz en Venezuela.
+3. Cierra siempre invitando al cliente a confirmar el precio exacto por WhatsApp.`;
+
+    try {
+        const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: appState.chatHistory
+            })
+        });
+
+        const data = await res.json();
+        const loadingEl = document.getElementById(loadingId);
+        if (loadingEl) loadingEl.remove();
+
+        if (!res.ok) {
+            throw new Error(data.error || `Error ${res.status}`);
+        }
+
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No pude generar respuesta.';
+        appState.chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+        box.innerHTML += `<div class="bg-brand-card border border-brand-border rounded-2xl rounded-tl-none p-3 text-gray-200 mr-8 whitespace-pre-line">${reply}</div>`;
+    } catch (err) {
+        const loadingEl = document.getElementById(loadingId);
+        if (loadingEl) loadingEl.remove();
+        box.innerHTML += `<div class="bg-red-950/60 border border-red-500/40 rounded-2xl rounded-tl-none p-3 text-red-200 mr-8">Error IA: ${err.message}</div>`;
     }
     box.scrollTop = box.scrollHeight;
-});
+}
 
-document.getElementById('currency-rate-selector').addEventListener('change', (e) => {
-    appState.selectedRateId = e.target.value;
-    renderRateSelector();
-    renderProductsGrid();
-});
+// ============================================================================
+// PANEL ADMINISTRATIVO
+// ============================================================================
+function openAdminModal() {
+    document.getElementById('admin-modal').classList.remove('hidden');
+    if (appState.isAdminLoggedIn) {
+        showAdminDashboard();
+    } else {
+        document.getElementById('admin-login-view').classList.remove('hidden');
+        document.getElementById('admin-dashboard-view').classList.add('hidden');
+        document.getElementById('admin-logout-btn').classList.add('hidden');
+    }
+}
 
-document.getElementById('search-input').addEventListener('input', (e) => {
-    appState.searchQuery = e.target.value;
-    renderProductsGrid();
-});
+function closeAdminModal() {
+    document.getElementById('admin-modal').classList.add('hidden');
+}
 
-window.addEventListener('DOMContentLoaded', initApp);
+function showAdminDashboard() {
+    document.getElementById('admin-login-view').classList.add('hidden');
+    document.getElementById('admin-dashboard-view').classList.remove('hidden');
+    document.getElementById('admin-logout-btn').classList.remove('hidden');
+    const waInput = document.getElementById('admin-whatsapp-input');
+    if (waInput) waInput.value = appState.whatsappNumber;
+    renderAdminRates();
+    renderAdminColors();
+    renderAdminProducts();
+    updateAdminKPIs();
+}
+
+async function adminLogout() {
+    await supabaseClient.auth.signOut();
+    appState.isAdminLoggedIn = false;
+    updateAdminHeaderLabel();
+    closeAdminModal();
+    showToast("Sesión cerrada");
+}
+
+function switchAdminTab(tab) {
+    ['rates', 'colors', 'products', 'sales', 'reviews'].forEach(t => {
+        const el = document.getElementById(`admin-tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (el) el.classList.add('hidden');
+        if (btn) {
+            btn.classList.remove('bg-brand-cyan', 'text-brand-bg');
+            btn.classList.add('bg-brand-card', 'text-gray-300', 'border', 'border-brand-border');
+        }
+    });
+    const activeEl = document.getElementById(`admin-tab-${tab}`);
+    const activeBtn = document.getElementById(`tab-btn-${tab}`);
+    if (activeEl) activeEl.classList.remove('hidden');
+    if (activeBtn) {
+        activeBtn.classList.add('bg-brand-cyan', 'text-brand-bg');
+        activeBtn.classList.remove('bg-brand-card', 'text-gray-300', 'border', 'border-brand-border');
+    }
+    if (tab === 'sales') fetchSales();
+}
+
+function updateAdminKPIs() {
+    const pCount = document.getElementById('kpi-products-count');
+    const cCount = document.getElementById('kpi-colors-count');
+    const rVal = document.getElementById('kpi-active-rate');
+    const waEl = document.getElementById('kpi-whatsapp');
+    if (pCount) pCount.textContent = appState.products.length;
+    if (cCount) cCount.textContent = appState.colors.filter(c => c.in_stock).length;
+    if (rVal) rVal.textContent = `${Number(getActiveRate().value).toFixed(2)} Bs.`;
+    if (waEl) waEl.textContent = appState.whatsappNumber;
+}
+
+function renderAdminRates() {
+    const list = document.getElementById('admin-rates-list');
+    if (!list) return;
+    if (!appState.rates.length) {
+        list.innerHTML = `<p class="text-xs text-gray-400">No hay tasas registradas aún. Pulsa "Sync BCV".</p>`;
+        return;
+    }
+    list.innerHTML = appState.rates.map(r => `
+        <div class="flex items-center justify-between gap-2 bg-brand-surface border border-brand-border rounded-xl p-2.5">
+            <span class="text-xs sm:text-sm font-semibold text-white truncate flex-1">${r.name}</span>
+            <input type="number" step="0.01" value="${r.value}" onchange="updateRateDB('${r.id}', this.value)" class="w-24 bg-brand-card border border-brand-border rounded-lg px-2 py-1 text-xs text-brand-yellow font-bold text-right">
+            <button onclick="deleteRateDB('${r.id}')" title="Eliminar tasa" class="w-8 h-8 rounded-lg bg-red-500/10 hover:bg-red-500/25 text-red-400 flex items-center justify-center cursor-pointer">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+        </div>
+    `).join('');
+}
+
+function renderAdminColors() {
+    const list = document.getElementById('admin-colors-list');
+    const selector = document.getElementById('prod-colors-selector');
+    if (list) {
+        list.innerHTML = appState.colors.map(c => `
+            <div class="flex items-center justify-between bg-brand-surface border border-brand-border rounded-xl p-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full border border-white/20" style="background:${c.hex}"></span>
+                    <div>
+                        <span class="text-xs font-bold text-white block leading-none">${c.name}</span>
+                        <span class="text-[10px] text-gray-400">${c.material}</span>
+                    </div>
+                </div>
+                <button onclick="deleteColorDB('${c.id}')" class="text-red-400 hover:text-red-300 text-xs cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+            </div>
+        `).join('');
+    }
+    if (selector) {
+        selector.innerHTML = appState.colors.map(c => `
+            <label class="inline-flex items-center gap-1.5 bg-brand-card border border-brand-border rounded-lg px-2 py-1 text-[11px] text-gray-200 cursor-pointer">
+                <input type="checkbox" class="prod-color-cb" value="${c.name}" checked>
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${c.hex}"></span> ${c.name}
+            </label>
+        `).join('');
+    }
+}
+
+async function deleteColorDB(id) {
+    await supabaseClient.from('stock_colores').delete().eq('id', id);
+    await fetchColors();
+}
+
+function renderAdminProducts() {
+    const list = document.getElementById('admin-products-list');
+    const count = document.getElementById('admin-prod-count');
+    if (count) count.textContent = appState.products.length;
+    if (!list) return;
+
+    list.innerHTML = appState.products.map(p => `
+        <div class="flex items-center justify-between gap-3 bg-brand-surface border border-brand-border rounded-xl p-2.5">
+            <div class="min-w-0">
+                <span class="text-xs sm:text-sm font-bold text-white block truncate">${p.name}</span>
+                <span class="text-[11px] text-gray-400">$${Number(p.price_usd).toFixed(2)} • ${p.delivery_time}</span>
+            </div>
+            <button onclick="deleteProductDB('${p.id}')" class="text-red-400 hover:text-red-300 px-2 py-1 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+        </div>
+    `).join('');
+}
+
+async function deleteProductDB(id) {
+    await supabaseClient.from('productos').delete().eq('id', id);
+    showToast("Producto eliminado");
+    await fetchProducts();
+}
+
+async function handleImageUpload(event) {
+    const files = Array.from(event.target.files || []);
+    const grid = document.getElementById('upload-preview-grid');
+    appState.uploadedImageUrls = [];
+    grid.innerHTML = '';
+
+    for (const file of files) {
+        const fileName = `${Date.now()}_${file.name.replace(/\s+/g, '_')}`;
+        const { error } = await supabaseClient.storage.from('productos-3d').upload(fileName, file);
+        if (!error) {
+            const { data } = supabaseClient.storage.from('productos-3d').getPublicUrl(fileName);
+            appState.uploadedImageUrls.push(data.publicUrl);
+            grid.innerHTML += `<img src="${data.publicUrl}" class="w-full h-16 object-cover rounded-lg border border-brand-border">`;
+        } else {
+            showToast("Error subiendo foto: " + error.message, "error");
+        }
+    }
+}
+
+// ============================================================================
+// VENTAS & CAJA
+// ============================================================================
+function renderAdminSales() {
+    const list = document.getElementById('admin-sales-list');
+    const count = document.getElementById('sales-count');
+    const totalInEl = document.getElementById('sales-total-in');
+    const totalOutEl = document.getElementById('sales-total-out');
+    const netEl = document.getElementById('sales-net-balance');
+
+    let totalIn = 0;
+    let totalOut = 0;
+    appState.sales.forEach(s => {
+        if (s.tipo === 'ingreso') totalIn += Number(s.monto_usd || 0);
+        else totalOut += Number(s.monto_usd || 0);
+    });
+
+    if (totalInEl) totalInEl.textContent = `$${totalIn.toFixed(2)}`;
+    if (totalOutEl) totalOutEl.textContent = `$${totalOut.toFixed(2)}`;
+    if (netEl) netEl.textContent = `$${(totalIn - totalOut).toFixed(2)}`;
+    if (count) count.textContent = appState.sales.length;
+
+    if (!list) return;
+    if (!appState.sales.length) {
+        list.innerHTML = `<p class="text-xs text-gray-400">No hay movimientos registrados aún.</p>`;
+        return;
+    }
+
+    list.innerHTML = appState.sales.map(s => {
+        const isIngreso = s.tipo === 'ingreso';
+        return `
+            <div class="flex items-center justify-between gap-2 bg-brand-surface border border-brand-border rounded-xl p-3">
+                <div class="min-w-0">
+                    <span class="text-xs font-bold ${isIngreso ? 'text-green-400' : 'text-red-400'}">${isIngreso ? 'INGRESO' : 'EGRESO'} • ${s.estado}</span>
+                    <span class="text-sm font-bold text-white block truncate">${s.cliente} — ${s.concepto}</span>
+                    <span class="text-[11px] text-gray-400">${s.metodo_pago} ${s.telefono ? '• ' + s.telefono : ''}</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="font-display font-bold text-sm ${isIngreso ? 'text-green-400' : 'text-red-400'}">${isIngreso ? '+' : '-'}$${Number(s.monto_usd).toFixed(2)}</span>
+                    <button onclick="deleteSaleDB('${s.id}')" class="text-gray-500 hover:text-red-400 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+async function deleteSaleDB(id) {
+    await supabaseClient.from('movimientos_caja').delete().eq('id', id);
+    await fetchSales();
+}
+
+// ============================================================================
+// EVENT LISTENERS
+// ============================================================================
+function setupEventListeners() {
+    document.getElementById('currency-rate-selector')?.addEventListener('change', (e) => {
+        appState.selectedRateId = e.target.value;
+        renderRateSelector();
+        renderProductsGrid();
+        updateAdminKPIs();
+    });
+
+    document.getElementById('search-input')?.addEventListener('input', (e) => {
+        appState.searchQuery = e.target.value;
+        renderProductsGrid();
+    });
+
+    document.getElementById('ai-quote-form')?.addEventListener('submit', handleQuoteSubmit);
+    document.getElementById('ai-chat-form')?.addEventListener('submit', handleAIChatSubmit);
+
+    document.getElementById('admin-login-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('admin-email').value;
+        const password = document.getElementById('admin-password').value;
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+            showToast("Error de acceso: " + error.message, "error");
+        } else {
+            appState.isAdminLoggedIn = true;
+            updateAdminHeaderLabel();
+            showAdminDashboard();
+            showToast("¡Bienvenido Admin!");
+        }
+    });
+
+    document.getElementById('add-rate-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('new-rate-name').value.trim();
+        const value = parseFloat(document.getElementById('new-rate-value').value);
+        const { error } = await supabaseClient.from('tasas_cambio').insert([{ name, value, updated_at: new Date().toISOString() }]);
+        if (error) {
+            showToast("Error al añadir tasa: " + error.message, "error");
+        } else {
+            e.target.reset();
+            showToast("Tasa añadida");
+            await fetchRates();
+        }
+    });
+
+    document.getElementById('add-stock-color-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('stock-color-name').value.trim();
+        const hex = document.getElementById('stock-color-hex').value;
+        const material = document.getElementById('stock-color-material').value;
+        const { error } = await supabaseClient.from('stock_colores').insert([{ name, hex, material, in_stock: true }]);
+        if (error) {
+            showToast("Error al agregar color: " + error.message, "error");
+        } else {
+            e.target.reset();
+            showToast("Color añadido");
+            await fetchColors();
+        }
+    });
+
+    document.getElementById('product-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const colors = Array.from(document.querySelectorAll('.prod-color-cb:checked')).map(cb => cb.value);
+        const payload = {
+            name: document.getElementById('prod-name').value.trim(),
+            category: document.getElementById('prod-category').value,
+            price_usd: parseFloat(document.getElementById('prod-price').value),
+            delivery_time: document.getElementById('prod-delivery').value.trim(),
+            description: document.getElementById('prod-desc').value.trim(),
+            colors,
+            images: appState.uploadedImageUrls
+        };
+        const { error } = await supabaseClient.from('productos').insert([payload]);
+        if (error) {
+            showToast("Error al guardar producto: " + error.message, "error");
+        } else {
+            e.target.reset();
+            appState.uploadedImageUrls = [];
+            document.getElementById('upload-preview-grid').innerHTML = '';
+            showToast("Producto publicado en el catálogo");
+            await fetchProducts();
+        }
+    });
+
+    document.getElementById('sale-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const usd = parseFloat(document.getElementById('sale-usd').value);
+        const payload = {
+            tipo: document.getElementById('sale-type').value,
+            cliente: document.getElementById('sale-client').value.trim(),
+            telefono: document.getElementById('sale-phone').value.trim(),
+            concepto: document.getElementById('sale-concept').value.trim(),
+            monto_usd: usd,
+            monto_ves: usd * Number(getActiveRate().value || 1),
+            metodo_pago: document.getElementById('sale-method').value,
+            estado: document.getElementById('sale-status').value
+        };
+        const { error } = await supabaseClient.from('movimientos_caja').insert([payload]);
+        if (error) {
+            showToast("Error al guardar movimiento: " + error.message, "error");
+        } else {
+            e.target.reset();
+            showToast("Movimiento registrado");
+            await fetchSales();
+        }
+    });
+}
