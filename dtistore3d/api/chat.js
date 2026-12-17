@@ -19,7 +19,7 @@ module.exports = async function handler(req, res) {
             return res.status(400).json({ error: 'Formato de consulta inválido' });
         }
 
-        // Modelos vigentes en la API de Gemini
+        // Modelos vigentes en la API de Gemini con respaldo automático
         const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
         let lastError = 'No se pudo obtener respuesta de Gemini';
 
