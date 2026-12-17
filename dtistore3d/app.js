@@ -438,9 +438,6 @@ function switchAdminTab(tab) {
     document.getElementById(`admin-tab-${tab}`).classList.remove('hidden');
     if (tab === 'sales') fetchSales();
 }
-    });
-    document.getElementById(`admin-tab-${tab}`).classList.remove('hidden');
-}
 
 function populateAdminCategorySelect(selected = "") {
     const sel = document.getElementById('prod-category');
