@@ -31,7 +31,9 @@ module.exports = async function handler(req, res) {
                     contents,
                     systemInstruction,
                     generationConfig: {
-                        temperature: 0.7
+                        temperature: 0.6,
+                        maxOutputTokens: 350,
+                        thinkingConfig: { thinkingBudget: 0 }
                     }
                 })
             });
