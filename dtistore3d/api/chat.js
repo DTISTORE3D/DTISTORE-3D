@@ -1,7 +1,6 @@
 // ============================================================================
 // VERCEL SERVERLESS FUNCTION: /api/chat.js
 // Soporta chat persuasivo (texto) y cotizador 3D multimodal (imagen + texto)
-// Protege tu GEMINI_API_KEY en el servidor
 // ============================================================================
 module.exports = async function handler(req, res) {
     if (req.method !== 'POST') {
@@ -19,8 +18,7 @@ module.exports = async function handler(req, res) {
             return res.status(400).json({ error: 'Formato de consulta inválido' });
         }
 
-        // Modelos vigentes en la API de Gemini con respaldo automático
-        const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+        const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
         let lastError = 'No se pudo obtener respuesta de Gemini';
 
         for (const model of models) {
