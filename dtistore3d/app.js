@@ -66,9 +66,15 @@ async function initApp() {
     populateQuoteColors();
     renderProductsGrid();
 
-    // Si el admin está logueado, sincroniza BCV/Paralelo en segundo plano
     if (appState.isAdminLoggedIn) {
         syncLiveBCVRates(true);
+    }
+}
+
+async function fetchConfig() {
+    const { data } = await supabaseClient.from('config_tienda').select('*').eq('id', 1).maybeSingle();
+    if (data && data.whatsapp_number) {
+        appState.whatsappNumber = data.whatsapp_number;
     }
 }
 
@@ -465,7 +471,6 @@ function populateAdminCategorySelect(selected = "") {
 }
 
 function renderAdminDashboard() {
-    // Actualizar tarjetas KPI superiores
     const activeRate = getActiveRate();
     const kpiProds = document.getElementById('kpi-products-count');
     const kpiColors = document.getElementById('kpi-colors-count');
@@ -878,11 +883,11 @@ if (aiQuoteForm) {
             }
 
             const sysPrompt = `Eres el Cotizador Oficial de DTI.STORE3D en Venezuela. Responde en español, claro, persuasivo y estructurado.
-Calcula:
-1. Precio aproximado en USD y su equivalente en Bolívares usando la tasa ${Number(rate.value).toFixed(2)} Bs/USD (${rate.name}).
-2. Tiempo estimado de impresión + acabado + entrega (incluye SIEMPRE un margen realista por posibles cortes eléctricos en Venezuela, ej. 2 a 4 días hábiles según tamaño).
+SIEMPRE debes dar un estimado/estipulado aproximado (nunca evadas dar un precio):
+1. Precio estipulado en USD (un rango realista según el tamaño y complejidad, ej: $5 - $8 para pequeño, $10 - $18 para mediano, $20 - $35 para grande, $35+ para extra grande) y su equivalente exacto en Bolívares usando la tasa ${Number(rate.value).toFixed(2)} Bs/USD (${rate.name}).
+2. Tiempo estimado de impresión + acabado + entrega (incluye SIEMPRE un margen realista por posibles cortes eléctricos en Venezuela, ej. 2 a 5 días hábiles según tamaño).
 3. Material recomendado (PLA+, PLA Silk, PETG o Resina HD) y por qué.
-4. Un cierre persuasivo invitando al cliente a confirmar su pedido por WhatsApp.`;
+4. Por último, dile SIEMPRE que escriba a nuestro WhatsApp para confirmar y darle el precio exacto.`;
 
             const res = await fetch('/api/chat', {
                 method: 'POST',
@@ -894,14 +899,21 @@ Calcula:
             });
 
             const data = await res.json();
-            const reply = data.candidates?.[0]?.content?.parts?.[0]?.text
-                || `Para una pieza "${desc}" (${size}, color ${color}), te recomendamos escribirnos por WhatsApp para darte el precio exacto.`;
+            if (!res.ok) {
+                throw new Error(data.error || 'Error en el servidor IA');
+            }
+            const reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!reply) {
+                throw new Error('Gemini no devolvió texto.');
+            }
 
             appState.lastQuoteText = `Cotización IA:\n• Pieza: ${desc}\n• Tamaño: ${size}\n• Color: ${color}\n\n${reply}`;
             resText.textContent = reply;
             resBox.classList.remove('hidden');
-        } catch {
-            showToast("No se pudo conectar con la IA. Intenta de nuevo o escríbenos por WhatsApp.", "error");
+        } catch (err) {
+            resText.textContent = `⚠️ Error al conectar con la IA: ${err.message}\n\n(Verifica que GEMINI_API_KEY esté guardada en Vercel -> Settings -> Environment Variables y vuelve a desplegar).`;
+            resBox.classList.remove('hidden');
+            showToast("Error IA: " + err.message, "error");
         } finally {
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-sparkles"></i> Calcular Cotización con IA';
@@ -941,13 +953,14 @@ document.getElementById('ai-chat-form').addEventListener('submit', async (e) => 
             ? appState.products.map(p => `${p.name} (${formatUSD(p.priceUSD)} / ${formatVES(p.priceUSD)}, entrega: ${p.deliveryTime})`).join('; ')
             : 'Catálogo en constante actualización bajo pedido';
         const sysText = `Eres el Asesor Virtual de Ventas de DTI.STORE3D ("De tu imaginación 3D") en Venezuela.
-Personalidad: cercano, experto en impresión 3D, persuasivo y enfocado en cerrar la venta por WhatsApp.
+Personalidad: cercano, experto en impresión 3D, persuasivo e inteligente.
 Tasa activa: ${rate.name} = ${Number(rate.value).toFixed(2)} Bs/USD.
 Reglas:
-- Todas las piezas se imprimen bajo pedido; considera tiempos realistas en Venezuela (posibles cortes de luz).
+- Si el cliente pregunta por un precio o idea, SIEMPRE da un estipulado/rango aproximado en USD y en Bolívares (${rate.name}).
+- Todas las piezas se imprimen bajo pedido; considera tiempos realistas en Venezuela (incluyendo margen por posibles cortes de luz).
 - Catálogo actual: ${catalogInfo}.
 - Colores en stock: ${getAvailableStockColorNames().join(', ') || 'Consultar'}.
-- Si quieren cotizar una pieza nueva con imagen, invítalos a usar el botón amarillo "Cotizar con IA (Imagen)" o escribir a WhatsApp.`;
+- Al final de cada cotización o recomendación, invítalo siempre a escribir a WhatsApp para darle el precio exacto.`;
 
         const res = await fetch('/api/chat', {
             method: 'POST',
@@ -958,14 +971,20 @@ Reglas:
             })
         });
         const data = await res.json();
-        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "¡Escríbenos directo a WhatsApp para atenderte de inmediato y darte el mejor precio!";
+        if (!res.ok) {
+            throw new Error(data.error || 'Error en /api/chat');
+        }
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!reply) {
+            throw new Error('Respuesta vacía de Gemini');
+        }
         appState.chatHistory.push({ role: 'model', parts: [{ text: reply }] });
 
         document.getElementById(typingId)?.remove();
         box.innerHTML += `<div class="mr-auto max-w-[90%] bg-brand-card border border-brand-border text-gray-200 rounded-2xl rounded-tl-none p-3 leading-relaxed">${reply.replace(/\n/g, '<br>')}</div>`;
-    } catch {
+    } catch (err) {
         document.getElementById(typingId)?.remove();
-        box.innerHTML += `<div class="mr-auto bg-brand-card border border-brand-border text-gray-200 rounded-2xl p-3">¡Escríbenos directo a WhatsApp para cotizar tu pieza 3D al instante!</div>`;
+        box.innerHTML += `<div class="mr-auto bg-red-950/80 border border-red-500/50 text-red-100 rounded-2xl p-3 text-xs">⚠️ <strong>Error IA:</strong> ${err.message}</div>`;
     }
     box.scrollTop = box.scrollHeight;
 });
