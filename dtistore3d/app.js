@@ -73,7 +73,7 @@ async function fetchRates() {
     const { data, error } = await supabaseClient
         .from('tasas_cambio')
         .select('*')
-        .order('created_at', { ascending: true });
+        .order('updated_at', { ascending: true });
     if (error) {
         showToast("Error al cargar tasas: " + error.message, "error");
         return;
