@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DTI.STORE3D | De tu imaginación 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SDK Oficial de Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        display: ['"Space Grotesk"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            bg: '#0F1115',
+                            surface: '#161920',
+                            card: '#1E222B',
+                            border: '#2A303C',
+                            cyan: '#00D2FF',
+                            yellow: '#FFD000',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-brand-bg text-gray-100 font-sans antialiased selection:bg-brand-cyan selection:text-brand-bg min-h-screen flex flex-col">
+
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Barra Superior Fabricación Bajo Demanda -->
+    <div class="bg-gradient-to-r from-brand-cyan/20 via-brand-surface to-brand-yellow/20 border-b border-brand-border text-xs sm:text-sm py-2 px-4 text-center">
+        <span class="inline-flex items-center gap-2 font-medium text-gray-200">
+            <span class="w-2 h-2 rounded-full bg-brand-yellow animate-ping"></span>
+            <span><strong class="text-brand-yellow">FABRICACIÓN BAJO PEDIDO:</strong> Ninguna pieza está en stock prefabricado. Imprimimos tu pieza exclusivamente al confirmar tu compra.</span>
+        </span>
+    </div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-40 glass-header border-b border-brand-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
+            <a href="#" class="flex items-center gap-3 group">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-brand-cyan to-blue-600 flex items-center justify-center text-brand-bg font-display font-bold text-xl shadow-lg group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-cubes"></i>
+                </div>
+                <div>
+                    <span class="font-display font-bold text-lg sm:text-xl tracking-tight text-white block leading-none">
+                        DTI<span class="text-brand-cyan">.STORE3D</span>
+                    </span>
+                    <span class="text-[11px] sm:text-xs text-gray-400 tracking-wider uppercase font-medium">De tu imaginación 3D</span>
+                </div>
+            </a>
+
+            <div class="flex items-center gap-2 sm:gap-4">
+                <div class="bg-brand-card border border-brand-border rounded-xl p-1.5 sm:px-3 sm:py-2 flex items-center gap-2">
+                    <div class="hidden md:flex flex-col text-right">
+                        <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Tasa Referencia</span>
+                        <span id="header-rate-value" class="text-xs font-bold text-brand-cyan">Cargando...</span>
+                    </div>
+                    <select id="currency-rate-selector" aria-label="Seleccionar tasa de cambio" class="bg-brand-surface text-white text-xs sm:text-sm font-semibold rounded-lg px-2.5 py-1.5 border border-brand-border focus:outline-none focus:border-brand-cyan cursor-pointer"></select>
+                </div>
+
+                <button onclick="openCustomOrderWhatsApp()" class="hidden sm:inline-flex items-center gap-2 bg-brand-yellow hover:bg-yellow-400 text-brand-bg font-bold text-sm px-4 py-2.5 rounded-xl transition-all glow-yellow cursor-pointer">
+                    <i class="fa-brands fa-whatsapp text-lg"></i>
+                    <span>Cotizar Idea 3D</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main -->
+    <main class="flex-grow">
+        <!-- Hero -->
+        <section class="relative overflow-hidden border-b border-brand-border bg-brand-surface/50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 relative z-10">
+                <div class="max-w-3xl">
+                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-card border border-brand-cyan/30 text-brand-cyan text-xs font-semibold mb-6">
+                        <i class="fa-solid fa-layer-group"></i>
+                        <span>Estudio de Impresión 3D Personalizada en Venezuela</span>
+                    </div>
+                    <h1 class="font-display font-bold text-4xl sm:text-5xl lg:text-6xl text-white tracking-tight leading-[1.1] mb-5">
+                        De tu imaginación <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-cyan to-brand-yellow">al mundo real en 3D</span>
+                    </h1>
+                    <p class="text-gray-300 text-base sm:text-lg leading-relaxed mb-8 max-w-2xl">
+                        Coleccionables, lámparas diorama, organizadores de uñas, accesorios de playa y piezas técnicas. <strong class="text-white">Cada pieza se imprime desde cero exclusivamente para ti</strong> al confirmar tu pedido.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+                        <a href="#catalogo" class="w-full sm:w-auto text-center bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-bold px-6 py-3.5 rounded-xl transition-all glow-cyan flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-grid-2"></i>
+                            <span>Explorar Catálogo</span>
+                        </a>
+                        <button onclick="openCustomOrderWhatsApp()" class="w-full sm:w-auto bg-brand-card hover:bg-brand-border text-white border border-brand-border font-semibold px-6 py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-brands fa-whatsapp text-green-400 text-lg"></i>
+                            <span>Pedir Diseño Personalizado</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Catálogo -->
+        <section id="catalogo" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
+                <div>
+                    <h2 class="font-display font-bold text-2xl sm:text-3xl text-white">Catálogo de Impresiones 3D</h2>
+                    <p class="text-sm text-gray-400 mt-1">Elige una pieza para seleccionar tu color en stock, ver el tiempo hábil y terminar tu compra en WhatsApp.</p>
+                </div>
+                <div class="relative w-full lg:w-80">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                    <input type="text" id="search-input" placeholder="Buscar por nombre o categoría..." class="w-full bg-brand-card border border-brand-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-cyan">
+                </div>
+            </div>
+
+            <!-- Categorías -->
+            <div class="mb-8">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">Categorías (<span id="category-count-label">0</span>)</span>
+                </div>
+                <div id="category-filters" class="flex items-center gap-2 overflow-x-auto pb-3 scroll-smooth"></div>
+            </div>
+
+            <!-- Grid Productos -->
+            <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="hidden text-center py-16 bg-brand-card/40 border border-brand-border rounded-2xl">
+                <i class="fa-solid fa-box-open text-4xl text-gray-500 mb-3"></i>
+                <h3 class="font-display font-bold text-lg text-white">No encontramos piezas en esta categoría</h3>
+                <button onclick="openCustomOrderWhatsApp()" class="mt-4 inline-flex items-center gap-2 bg-brand-cyan text-brand-bg font-bold text-sm px-5 py-2.5 rounded-xl cursor-pointer">
+                    <i class="fa-brands fa-whatsapp"></i> Cotizar diseño personalizado
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-brand-surface border-t border-brand-border mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div>
+                <span class="font-display font-bold text-xl text-white">DTI<span class="text-brand-cyan">.STORE3D</span></span>
+                <p class="text-xs text-gray-400 mt-1">De tu imaginación 3D • Fabricación bajo demanda en Venezuela.</p>
+            </div>
+            <div class="flex items-center gap-4 text-sm text-gray-400">
+                <button onclick="openCustomOrderWhatsApp()" class="hover:text-brand-cyan flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-brands fa-whatsapp text-green-400"></i> WhatsApp Directo
+                </button>
+                <span>•</span>
+                <button onclick="openAdminModal()" class="text-gray-500 hover:text-brand-yellow flex items-center gap-1.5 text-xs cursor-pointer">
+                    <i class="fa-solid fa-lock"></i>
+                    <span id="admin-btn-label">Acceso Admin</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal Producto -->
+    <div id="product-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+        <div class="min-h-full flex items-center justify-center">
+            <div class="bg-brand-surface border border-brand-border rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl relative">
+                <button onclick="closeProductModal()" class="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-brand-card/90 text-gray-300 hover:text-white border border-brand-border flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+                <div id="product-modal-content" class="grid grid-cols-1 lg:grid-cols-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Admin -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md overflow-y-auto p-3 sm:p-6">
+        <div class="min-h-full flex items-center justify-center">
+            <div class="bg-brand-surface border border-brand-border rounded-2xl max-w-5xl w-full overflow-hidden shadow-2xl relative">
+                <div class="px-6 py-4 bg-brand-card border-b border-brand-border flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-brand-yellow/20 text-brand-yellow flex items-center justify-center">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-white text-base sm:text-lg">Panel Administrativo • DTI.STORE3D</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="admin-logout-btn" onclick="adminLogout()" class="hidden text-xs bg-red-500/10 text-red-400 border border-red-500/30 px-3 py-1.5 rounded-lg font-semibold cursor-pointer">Salir</button>
+                        <button onclick="closeAdminModal()" class="w-9 h-9 rounded-lg bg-brand-surface text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Login Admin -->
+                <div id="admin-login-view" class="p-6 sm:p-10 max-w-md mx-auto">
+                    <form id="admin-login-form" class="space-y-4">
+                        <h4 class="font-display font-bold text-xl text-white text-center">Acceso Exclusivo Administrador</h4>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-300 mb-1">Correo Electrónico</label>
+                            <input type="email" id="admin-email" required class="w-full bg-brand-card border border-brand-border rounded-xl px-4 py-3 text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-300 mb-1">Contraseña</label>
+                            <input type="password" id="admin-password" required class="w-full bg-brand-card border border-brand-border rounded-xl px-4 py-3 text-sm text-white">
+                        </div>
+                        <button type="submit" class="w-full bg-brand-cyan text-brand-bg font-bold py-3 rounded-xl cursor-pointer">Iniciar Sesión</button>
+                    </form>
+                </div>
+
+                <!-- Dashboard Admin -->
+                <div id="admin-dashboard-view" class="hidden p-4 sm:p-6 space-y-6 max-h-[82vh] overflow-y-auto">
+                    <div class="flex flex-wrap gap-2 border-b border-brand-border pb-3">
+                        <button onclick="switchAdminTab('rates')" id="tab-btn-rates" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-cyan text-brand-bg cursor-pointer">Tasas & WhatsApp</button>
+                        <button onclick="switchAdminTab('colors')" id="tab-btn-colors" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 cursor-pointer">Stock de Colores</button>
+                        <button onclick="switchAdminTab('products')" id="tab-btn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 cursor-pointer">Productos</button>
+                        <button onclick="switchAdminTab('reviews')" id="tab-btn-reviews" class="admin-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-card text-gray-300 cursor-pointer">Reseñas</button>
+                    </div>
+
+                    <!-- Tab Tasas -->
+                    <div id="admin-tab-rates" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-brand-card border border-brand-border rounded-2xl p-5">
+                            <h4 class="font-display font-bold text-white mb-3">Tasas de Cambio (Bs / USD)</h4>
+                            <div id="admin-rates-list" class="space-y-3 mb-4"></div>
+                            <form id="add-rate-form" class="flex gap-2">
+                                <input type="text" id="new-rate-name" placeholder="Nombre (ej. BCV)" required class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white">
+                                <input type="number" step="0.01" id="new-rate-value" placeholder="Bs." required class="w-24 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs text-white">
+                                <button type="submit" class="bg-brand-yellow text-brand-bg font-bold text-xs px-3 py-2 rounded-xl cursor-pointer">Añadir</button>
+                            </form>
+                        </div>
+                        <div class="bg-brand-card border border-brand-border rounded-2xl p-5">
+                            <h4 class="font-display font-bold text-white mb-3">WhatsApp de Pedidos</h4>
+                            <div class="flex gap-2">
+                                <input type="text" id="admin-whatsapp-input" placeholder="584121234567" class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white">
+                                <button onclick="saveWhatsAppConfig()" class="bg-green-500 text-brand-bg font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer">Guardar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab Colores -->
+                    <div id="admin-tab-colors" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <div class="lg:col-span-5 bg-brand-card border border-brand-border rounded-2xl p-5">
+                            <h4 class="font-display font-bold text-white mb-3">Añadir Color al Taller</h4>
+                            <form id="add-stock-color-form" class="space-y-3">
+                                <input type="text" id="stock-color-name" required placeholder="Nombre (ej. Dorado Seda)" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="color" id="stock-color-hex" value="#00D2FF" class="w-full h-10 rounded-xl bg-brand-surface border border-brand-border cursor-pointer">
+                                    <select id="stock-color-material" class="bg-brand-surface border border-brand-border rounded-xl px-3 text-sm text-white">
+                                        <option value="PLA+">PLA+</option>
+                                        <option value="PLA Silk">PLA Silk</option>
+                                        <option value="PETG">PETG</option>
+                                        <option value="Resina">Resina HD</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="w-full bg-brand-cyan text-brand-bg font-bold py-2.5 rounded-xl cursor-pointer">Agregar Color</button>
+                            </form>
+                        </div>
+                        <div class="lg:col-span-7 bg-brand-card border border-brand-border rounded-2xl p-5">
+                            <h4 class="font-display font-bold text-white mb-3">Inventario de Colores</h4>
+                            <div id="admin-colors-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab Productos -->
+                    <div id="admin-tab-products" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <div class="lg:col-span-5 bg-brand-card border border-brand-border rounded-2xl p-5">
+                            <h4 id="product-form-title" class="font-display font-bold text-white mb-3">Publicar Producto 3D</h4>
+                            <form id="product-form" class="space-y-3">
+                                <input type="hidden" id="edit-product-id">
+                                <input type="text" id="prod-name" required placeholder="Nombre del producto" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
+                                <select id="prod-category" class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white"></select>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="number" step="0.01" id="prod-price" required placeholder="Precio USD" class="bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
+                                    <input type="text" id="prod-delivery" required placeholder="Ej. 2-3 días hábiles" class="bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white">
+                                </div>
+                                <div id="prod-colors-selector" class="flex flex-wrap gap-1.5 bg-brand-surface border border-brand-border rounded-xl p-2"></div>
+                                <textarea id="prod-desc" rows="3" required placeholder="Descripción técnica..." class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-sm text-white"></textarea>
+                                <label class="block border-2 border-dashed border-brand-border rounded-xl p-3 text-center cursor-pointer text-xs text-gray-300">
+                                    <i class="fa-solid fa-camera text-brand-cyan mr-1"></i> Subir Fotos (Móvil o PC)
+                                    <input type="file" id="prod-images-input" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)">
+                                </label>
+                                <div id="upload-preview-grid" class="grid grid-cols-4 gap-2"></div>
+                                <button type="submit" class="w-full bg-brand-cyan text-brand-bg font-bold py-2.5 rounded-xl cursor-pointer">Guardar Producto</button>
+                            </form>
+                        </div>
+                        <div class="lg:col-span-7 bg-brand-card border border-brand-border rounded-2xl p-5">
+                            <h4 class="font-display font-bold text-white mb-3">Productos Publicados (<span id="admin-prod-count">0</span>)</h4>
+                            <div id="admin-products-list" class="space-y-2.5"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab Reseñas -->
+                    <div id="admin-tab-reviews" class="hidden bg-brand-card border border-brand-border rounded-2xl p-5">
+                        <h4 class="font-display font-bold text-white mb-3">Reseñas de Clientes</h4>
+                        <div id="admin-reviews-list" class="space-y-2.5"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Widget Asesor Virtual IA -->
+    <div class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
+        <div id="ai-chat-window" class="hidden mb-3 w-[92vw] sm:w-96 bg-brand-surface border border-brand-border rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]">
+            <div class="bg-brand-card border-b border-brand-border p-4 flex items-center justify-between">
+                <span class="font-display font-bold text-sm text-white"><i class="fa-solid fa-robot text-brand-cyan mr-1.5"></i> Asesor 3D • En línea</span>
+                <button onclick="toggleAIChat()" class="text-gray-400 hover:text-white cursor-pointer"><i class="fa-solid fa-chevron-down"></i></button>
+            </div>
+            <div id="ai-chat-messages" class="p-4 space-y-3 overflow-y-auto flex-grow text-xs sm:text-sm max-h-80 bg-brand-bg/50">
+                <div class="bg-brand-card border border-brand-border rounded-2xl rounded-tl-none p-3 text-gray-200">
+                    ¡Hola! 👋 Soy el asesor de <strong class="text-brand-cyan">DTI.STORE3D</strong>. Todas nuestras piezas se fabrican bajo pedido. ¿En qué te ayudo hoy?
+                </div>
+            </div>
+            <form id="ai-chat-form" class="p-3 bg-brand-card border-t border-brand-border flex items-center gap-2">
+                <input type="text" id="ai-chat-input" placeholder="Escribe tu consulta..." class="flex-1 bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white">
+                <button type="submit" class="w-10 h-10 rounded-xl bg-brand-cyan text-brand-bg flex items-center justify-center font-bold cursor-pointer"><i class="fa-solid fa-paper-plane"></i></button>
+            </form>
+        </div>
+        <button onclick="toggleAIChat()" class="flex items-center gap-2 bg-brand-card border border-brand-cyan/40 text-white px-4 py-3 rounded-full shadow-2xl glow-cyan cursor-pointer">
+            <i class="fa-solid fa-headset text-brand-cyan"></i>
+            <span class="font-display font-bold text-xs sm:text-sm">Asesor 3D IA</span>
+        </button>
+    </div>
+
+    <!-- Scripts Separados -->
+    <script src="supabase-config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
