@@ -476,8 +476,33 @@ function closeQuoteModal() {
 function populateQuoteColors() {
     const sel = document.getElementById('quote-color');
     if (!sel) return;
-    if (appState.colors.length) {
-        sel.innerHTML = appState.colors.map(c => `<option value="${c.name} (${c.material})">${c.name} (${c.material})</option>`).join('');
+
+    const colorMap = new Map();
+
+    // 1. Agrega los colores del stock del taller (Supabase)
+    appState.colors.forEach(c => {
+        if (c && c.name) {
+            const label = c.material ? `${c.name} (${c.material})` : c.name;
+            colorMap.set(c.name.toLowerCase(), label);
+        }
+    });
+
+    // 2. Sincroniza también cualquier color publicado en productos del catálogo
+    appState.products.forEach(p => {
+        if (Array.isArray(p.colors)) {
+            p.colors.forEach(colorName => {
+                const clean = String(colorName || '').trim();
+                if (clean && !colorMap.has(clean.toLowerCase())) {
+                    colorMap.set(clean.toLowerCase(), clean);
+                }
+            });
+        }
+    });
+
+    if (colorMap.size > 0) {
+        sel.innerHTML = Array.from(colorMap.values())
+            .map(label => `<option value="${label}">${label}</option>`)
+            .join('');
     } else {
         sel.innerHTML = `<option value="Blanco PLA+">Blanco PLA+</option><option value="Negro Mate PLA+">Negro Mate PLA+</option>`;
     }
