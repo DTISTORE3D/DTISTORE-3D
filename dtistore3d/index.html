@@ -397,6 +397,12 @@
                                     <i class="fa-solid fa-camera text-brand-cyan mr-1"></i> Subir Fotos (Móvil o PC)
                                     <input type="file" id="prod-images-input" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)">
                                 </label>
+                                <div id="image-upload-status" class="flex items-center justify-between bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs">
+                                    <span id="image-status-text" class="text-gray-400 font-medium">Sin fotos cargadas aún</span>
+                                    <span id="image-status-pill" class="w-9 h-5 rounded-full bg-gray-700 p-0.5 flex items-center transition-all">
+                                        <span id="image-status-dot" class="w-4 h-4 rounded-full bg-gray-400 transition-transform"></span>
+                                    </span>
+                                </div>
                                 <div id="upload-preview-grid" class="grid grid-cols-4 gap-2"></div>
                                 <button type="submit" class="w-full bg-brand-cyan text-brand-bg font-bold py-2.5 rounded-xl cursor-pointer">Guardar Producto</button>
                             </form>
