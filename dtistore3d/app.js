@@ -25,6 +25,7 @@ const CATEGORIES = [
 
 let appState = {
     whatsappNumber: "584128920723",
+    marqueeText: "⚡ FABRICACIÓN 3D BAJO PEDIDO EN VENEZUELA  •  🎨 +20 COLORES EN PLA+, PETG Y SILK  •  📦 DESCUENTOS ESPECIALES AL MAYOR  •  🚀 ENVÍOS NACIONALES  •  ✨ COTIZADOR INTELIGENTE EN LÍNEA",
     rates: [],
     selectedRateId: null,
     colors: [],
@@ -45,8 +46,33 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCategoryFilters();
     populateProductCategorySelect();
     setupEventListeners();
+    initScrollReveal();
     initApp();
 });
+
+let scrollRevealObserver = null;
+
+function initScrollReveal() {
+    if (!('IntersectionObserver' in window)) {
+        document.querySelectorAll('.reveal-on-scroll').forEach(el => el.classList.add('is-visible'));
+        return;
+    }
+
+    if (!scrollRevealObserver) {
+        scrollRevealObserver = new IntersectionObserver((entries, observer) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+    }
+
+    document.querySelectorAll('.reveal-on-scroll:not(.is-visible)').forEach(el => {
+        scrollRevealObserver.observe(el);
+    });
+}
 
 async function initApp() {
     await loadFallbackRatesIfNeeded();
@@ -157,9 +183,52 @@ async function ensureAdminSession() {
 }
 
 async function fetchConfig() {
+    const savedLocal = localStorage.getItem('dti_marquee_text');
+    if (savedLocal) {
+        appState.marqueeText = savedLocal;
+        applyMarqueeText(savedLocal);
+    }
+
     const { data } = await supabaseClient.from('config_tienda').select('*').eq('id', 1).maybeSingle();
-    if (data && data.whatsapp_number) {
-        appState.whatsappNumber = data.whatsapp_number;
+    if (data) {
+        if (data.whatsapp_number) appState.whatsappNumber = data.whatsapp_number;
+        if (data.marquee_text) {
+            appState.marqueeText = data.marquee_text;
+            localStorage.setItem('dti_marquee_text', data.marquee_text);
+            applyMarqueeText(data.marquee_text);
+        }
+    }
+}
+
+function applyMarqueeText(text) {
+    const el = document.getElementById('top-marquee-text');
+    if (el && text) {
+        el.textContent = text;
+    }
+}
+
+async function saveMarqueeConfig() {
+    if (!(await ensureAdminSession())) return;
+    const input = document.getElementById('admin-marquee-input');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) {
+        showToast("Escribe un texto para la marquesina", "error");
+        return;
+    }
+
+    appState.marqueeText = text;
+    localStorage.setItem('dti_marquee_text', text);
+    applyMarqueeText(text);
+
+    const { error } = await supabaseClient
+        .from('config_tienda')
+        .upsert({ id: 1, whatsapp_number: appState.whatsappNumber, marquee_text: text, updated_at: new Date().toISOString() });
+
+    if (error) {
+        showToast("Guardado localmente (ejecuta el SQL para sincronizar en la nube): " + error.message, "error");
+    } else {
+        showToast("Texto de marquesina actualizado para todos los visitantes");
     }
 }
 
@@ -388,24 +457,25 @@ function renderProductsGrid() {
     }
 
     if (empty) empty.classList.add('hidden');
-    grid.innerHTML = filtered.map(p => {
+    grid.innerHTML = filtered.map((p, idx) => {
         const img = sanitizeURL(p.images && p.images[0]);
         const delivery = escapeHTML(p.delivery_time || 'Bajo pedido');
         const safeName = escapeHTML(p.name);
         const safeCategory = escapeHTML(p.category);
         const safeDesc = escapeHTML(p.description || '');
         const safeId = escapeHTML(p.id);
+        const delay = Math.min((idx % 4) * 60, 240);
         return `
-            <article data-id="${safeId}" onclick="openProductModal(this.dataset.id)" class="group bg-brand-card border border-brand-border hover:border-brand-cyan/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all hover:-translate-y-1 shadow-xl">
+            <article data-id="${safeId}" onclick="openProductModal(this.dataset.id)" style="transition-delay: ${delay}ms;" class="reveal-on-scroll product-card-shine group bg-brand-card border border-brand-border hover:border-brand-cyan/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all duration-300 hover:-translate-y-1.5 shadow-xl hover:shadow-cyan-500/10">
                 <div class="relative aspect-square overflow-hidden bg-brand-surface">
-                    <img src="${img}" alt="${safeName}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    <img src="${img}" alt="${safeName}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                     <span class="absolute top-3 left-3 bg-black/75 backdrop-blur-sm border border-brand-yellow/40 text-brand-yellow text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
                         <i class="fa-regular fa-clock"></i> ${delivery}
                     </span>
                 </div>
                 <div class="p-4 flex flex-col flex-grow gap-2">
                     <span class="text-[10px] uppercase tracking-wider text-brand-cyan font-semibold">${safeCategory}</span>
-                    <h3 class="font-display font-bold text-white text-base leading-snug line-clamp-1">${safeName}</h3>
+                    <h3 class="font-display font-bold text-white text-base leading-snug line-clamp-1 group-hover:text-brand-cyan transition-colors">${safeName}</h3>
                     <p class="text-xs text-gray-400 line-clamp-3 leading-relaxed">${safeDesc}</p>
                     <div class="flex items-center gap-1.5 text-[11px] text-amber-300/90 mt-auto pt-1">
                         <i class="fa-solid fa-truck-fast"></i>
@@ -422,6 +492,8 @@ function renderProductsGrid() {
             </article>
         `;
     }).join('');
+
+    initScrollReveal();
 }
 
 function openProductModal(id) {
@@ -631,7 +703,7 @@ async function handleQuoteSubmit(e) {
     const resultText = document.getElementById('quote-result-text');
 
     btn.disabled = true;
-    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Analizando con Gemini IA...`;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Analizando pieza...`;
 
     const activeRate = getActiveRate();
     const waDisplay = `+${appState.whatsappNumber}`;
@@ -669,18 +741,18 @@ Reglas obligatorias para tu respuesta:
             throw new Error(data.error || `Error del servidor (${res.status})`);
         }
 
-        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No se recibió respuesta de Gemini.';
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No se recibió respuesta del cotizador.';
         const whatsappReminder = `\n\n📲 *Para terminar de cotizar y darte el precio final exacto*, escríbenos directo a nuestro WhatsApp: *${waDisplay}* (pulsa el botón verde de abajo).`;
         resultText.textContent = reply.includes(appState.whatsappNumber) ? reply : reply + whatsappReminder;
-        appState.lastQuoteSummary = `Hola DTI.STORE3D, quiero terminar de cotizar y confirmar el precio final de esta pieza:\n• Descripción: ${desc}\n• Tamaño: ${size}\n• Modalidad: ${modality}\n• Color: ${color}\n\nEstimado IA:\n${reply}`;
+        appState.lastQuoteSummary = `Hola DTI.STORE3D, quiero terminar de cotizar y confirmar el precio final de esta pieza:\n• Descripción: ${desc}\n• Tamaño: ${size}\n• Modalidad: ${modality}\n• Color: ${color}\n\nEstimado Cotizador:\n${reply}`;
         resultBox.classList.remove('hidden');
     } catch (err) {
-        resultText.textContent = `⚠️ Error al conectar con la IA: ${err.message}\n\n📲 Termina de cotizar directo en nuestro WhatsApp (+${appState.whatsappNumber}) usando el botón verde de abajo para darte el precio final.`;
+        resultText.textContent = `⚠️ Error al conectar con el cotizador: ${err.message}\n\n📲 Termina de cotizar directo en nuestro WhatsApp (+${appState.whatsappNumber}) usando el botón verde de abajo para darte el precio final.`;
         appState.lastQuoteSummary = `Hola DTI.STORE3D, quiero cotizar esta pieza 3D:\n• Descripción: ${desc}\n• Tamaño: ${size}\n• Modalidad: ${modality}\n• Color: ${color}`;
         resultBox.classList.remove('hidden');
     } finally {
         btn.disabled = false;
-        btn.innerHTML = `<i class="fa-solid fa-sparkles"></i> Calcular Cotización con IA`;
+        btn.innerHTML = `<i class="fa-solid fa-sparkles"></i> Calcular Cotización al Instante`;
     }
 }
 
@@ -794,6 +866,8 @@ function showAdminDashboard() {
     document.getElementById('admin-logout-btn')?.classList.remove('hidden');
     const waInput = document.getElementById('admin-whatsapp-input');
     if (waInput) waInput.value = appState.whatsappNumber;
+    const marqueeInput = document.getElementById('admin-marquee-input');
+    if (marqueeInput) marqueeInput.value = appState.marqueeText;
     renderAdminRates();
     renderAdminColors();
     renderAdminProducts();
