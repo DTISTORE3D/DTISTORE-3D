@@ -527,7 +527,34 @@ function openCustomOrderWhatsApp() {
 
 function openQuoteModal() {
     populateQuoteColors();
+    toggleCustomQuoteFields();
     document.getElementById('quote-modal')?.classList.remove('hidden');
+}
+
+function toggleCustomQuoteFields() {
+    const sizeSelect = document.getElementById('quote-size');
+    const customSizeInput = document.getElementById('quote-custom-size');
+    if (sizeSelect && customSizeInput) {
+        if (sizeSelect.value === 'custom') {
+            customSizeInput.classList.remove('hidden');
+            customSizeInput.required = true;
+        } else {
+            customSizeInput.classList.add('hidden');
+            customSizeInput.required = false;
+        }
+    }
+
+    const qtySelect = document.getElementById('quote-quantity-type');
+    const wholesaleInput = document.getElementById('quote-wholesale-qty');
+    if (qtySelect && wholesaleInput) {
+        if (qtySelect.value.includes('Mayor')) {
+            wholesaleInput.classList.remove('hidden');
+            wholesaleInput.required = true;
+        } else {
+            wholesaleInput.classList.add('hidden');
+            wholesaleInput.required = false;
+        }
+    }
 }
 
 function closeQuoteModal() {
@@ -588,7 +615,16 @@ function previewQuoteImage(event) {
 async function handleQuoteSubmit(e) {
     e.preventDefault();
     const desc = document.getElementById('quote-desc').value.trim();
-    const size = document.getElementById('quote-size').value;
+    const sizeSelect = document.getElementById('quote-size').value;
+    const customSize = document.getElementById('quote-custom-size')?.value.trim();
+    const size = (sizeSelect === 'custom' && customSize) ? `Personalizado (${customSize})` : sizeSelect;
+
+    const qtyType = document.getElementById('quote-quantity-type')?.value || '1 Pieza (Detal)';
+    const wholesaleQty = document.getElementById('quote-wholesale-qty')?.value.trim();
+    const modality = qtyType.includes('Mayor')
+        ? `Al Mayor (${wholesaleQty ? wholesaleQty + ' piezas' : 'cantidad por definir'} — aplica descuento por volumen)`
+        : '1 Pieza (Detal)';
+
     const color = document.getElementById('quote-color').value;
     const btn = document.getElementById('btn-submit-quote');
     const resultBox = document.getElementById('quote-result-box');
@@ -598,12 +634,15 @@ async function handleQuoteSubmit(e) {
     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Analizando con Gemini IA...`;
 
     const activeRate = getActiveRate();
+    const waDisplay = `+${appState.whatsappNumber}`;
     const systemPrompt = `Eres el cotizador oficial de DTI.STORE3D en Venezuela. Tasa activa: ${activeRate.name} = ${activeRate.value} Bs/USD.
-Tu tarea es dar SIEMPRE un **estimado aproximado realista en USD y Bs.**, recomendar el material (PLA+, PLA Silk, PETG o Resina HD), y calcular el **tiempo estimado de impresión + acabado + entrega tomando en cuenta el contexto real de Venezuela (margen de seguridad por posibles cortes eléctricos)**.
-Al final, indica siempre de forma amable que para confirmar el **precio exacto** debe escribirnos a WhatsApp.`;
+Reglas obligatorias para tu respuesta:
+1. Da SIEMPRE un **estimado aproximado realista en USD y Bs.** (si es pedido **Al Mayor**, aclara que el precio unitario baja considerablemente por volumen y da un rango estimado referencial).
+2. Recomienda el material ideal (PLA+, PLA Silk, PETG o Resina HD) y calcula el **tiempo estimado de impresión + acabado + entrega tomando en cuenta el contexto real de Venezuela (margen de seguridad por posibles cortes eléctricos)**.
+3. Cierra SIEMPRE de forma obligatoria y destacada indicando que este es un monto aproximado y que debe terminar de cotizar directamente en nuestro **WhatsApp oficial (${waDisplay})** usando el botón verde de abajo para que nuestro equipo le dé el **precio final exacto** y cierre su pedido.`;
 
     const parts = [{
-        text: `Cotiza esta pieza 3D:\n- Descripción: ${desc}\n- Tamaño aproximado: ${size}\n- Color deseado: ${color}`
+        text: `Cotiza esta pieza 3D:\n- Descripción: ${desc}\n- Tamaño: ${size}\n- Modalidad / Cantidad: ${modality}\n- Color deseado: ${color}`
     }];
 
     if (appState.quoteImageBase64) {
@@ -631,11 +670,13 @@ Al final, indica siempre de forma amable que para confirmar el **precio exacto**
         }
 
         const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No se recibió respuesta de Gemini.';
-        resultText.textContent = reply;
-        appState.lastQuoteSummary = `Hola DTI.STORE3D, quiero confirmar esta cotización IA:\n• Descripción: ${desc}\n• Tamaño: ${size}\n• Color: ${color}\n\nEstimado IA:\n${reply}`;
+        const whatsappReminder = `\n\n📲 *Para terminar de cotizar y darte el precio final exacto*, escríbenos directo a nuestro WhatsApp: *${waDisplay}* (pulsa el botón verde de abajo).`;
+        resultText.textContent = reply.includes(appState.whatsappNumber) ? reply : reply + whatsappReminder;
+        appState.lastQuoteSummary = `Hola DTI.STORE3D, quiero terminar de cotizar y confirmar el precio final de esta pieza:\n• Descripción: ${desc}\n• Tamaño: ${size}\n• Modalidad: ${modality}\n• Color: ${color}\n\nEstimado IA:\n${reply}`;
         resultBox.classList.remove('hidden');
     } catch (err) {
-        resultText.textContent = `⚠️ Error al conectar con la IA: ${err.message}\n\nPuedes enviarnos tu consulta directamente por WhatsApp abajo.`;
+        resultText.textContent = `⚠️ Error al conectar con la IA: ${err.message}\n\n📲 Termina de cotizar directo en nuestro WhatsApp (+${appState.whatsappNumber}) usando el botón verde de abajo para darte el precio final.`;
+        appState.lastQuoteSummary = `Hola DTI.STORE3D, quiero cotizar esta pieza 3D:\n• Descripción: ${desc}\n• Tamaño: ${size}\n• Modalidad: ${modality}\n• Color: ${color}`;
         resultBox.classList.remove('hidden');
     } finally {
         btn.disabled = false;
