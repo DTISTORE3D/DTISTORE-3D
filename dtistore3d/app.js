@@ -40,7 +40,7 @@ let appState = {
     lastQuoteSummary: "",
     chatHistory: []
 };
- 
+
 document.addEventListener('DOMContentLoaded', () => {
     renderCategoryFilters();
     populateProductCategorySelect();
@@ -49,7 +49,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function initApp() {
-    // 1. Carga inmediata de tasas en vivo (ve.dolarapi.com) para que nunca se quede en "Cargando..."
     await loadFallbackRatesIfNeeded();
 
     if (!supabaseClient) {
@@ -135,6 +134,28 @@ function escapeHTML(str) {
         .replace(/'/g, '&#39;');
 }
 
+function sanitizeURL(url) {
+    const raw = String(url ?? '').trim();
+    if (!raw) return 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
+    if (raw.startsWith('https://') || raw.startsWith('http://') || raw.startsWith('data:image/')) {
+        return escapeHTML(raw);
+    }
+    return 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
+}
+
+async function ensureAdminSession() {
+    if (!supabaseClient) return false;
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    appState.isAdminLoggedIn = !!session;
+    updateAdminHeaderLabel();
+    if (!session) {
+        showToast("Sesión expirada. Inicia sesión nuevamente.", "error");
+        openAdminModal();
+        return false;
+    }
+    return true;
+}
+
 async function fetchConfig() {
     const { data } = await supabaseClient.from('config_tienda').select('*').eq('id', 1).maybeSingle();
     if (data && data.whatsapp_number) {
@@ -197,7 +218,7 @@ function renderRateSelector() {
     if (headerVal) headerVal.textContent = `1 $ = ${Number(active.value).toFixed(2)} Bs.`;
     if (select) {
         select.innerHTML = appState.rates.map(r =>
-            `<option value="${r.id}" ${String(r.id) === String(active.id) ? 'selected' : ''}>${r.name} (${Number(r.value).toFixed(2)} Bs.)</option>`
+            `<option value="${escapeHTML(r.id)}" ${String(r.id) === String(active.id) ? 'selected' : ''}>${escapeHTML(r.name)} (${Number(r.value).toFixed(2)} Bs.)</option>`
         ).join('');
     }
 }
@@ -251,7 +272,7 @@ async function syncLiveBCVRates(silent = false) {
 
 async function upsertRateByName(name, value) {
     const existing = appState.rates.find(r => r.name.toLowerCase() === name.toLowerCase());
-    if (existing) {
+    if (existing && !String(existing.id).startsWith('live-')) {
         await supabaseClient.from('tasas_cambio').update({ value, updated_at: new Date().toISOString() }).eq('id', existing.id);
     } else {
         await supabaseClient.from('tasas_cambio').insert([{ name, value, updated_at: new Date().toISOString() }]);
@@ -259,6 +280,7 @@ async function upsertRateByName(name, value) {
 }
 
 async function updateRateDB(id, newValue) {
+    if (!(await ensureAdminSession())) return;
     const val = parseFloat(newValue);
     if (isNaN(val) || val <= 0) return;
     const { error } = await supabaseClient
@@ -275,17 +297,19 @@ async function updateRateDB(id, newValue) {
 }
 
 async function deleteRateDB(id) {
+    if (!(await ensureAdminSession())) return;
     const { error } = await supabaseClient.from('tasas_cambio').delete().eq('id', id);
     if (error) {
         showToast("Error al eliminar tasa: " + error.message, "error");
     } else {
-        if (appState.selectedRateId === id) appState.selectedRateId = null;
+        if (String(appState.selectedRateId) === String(id)) appState.selectedRateId = null;
         showToast("Tasa eliminada");
         await fetchRates();
     }
 }
 
 async function saveWhatsAppConfig() {
+    if (!(await ensureAdminSession())) return;
     const input = document.getElementById('admin-whatsapp-input');
     if (!input) return;
     let clean = input.value.replace(/\D/g, '');
@@ -317,14 +341,15 @@ function renderCategoryFilters() {
 
     container.innerHTML = CATEGORIES.map(cat => {
         const active = appState.selectedCategory === cat.name;
+        const safeCat = escapeHTML(cat.name);
         return `
-            <button onclick="selectCategory('${cat.name.replace(/'/g, "\\'")}')"
+            <button data-cat="${safeCat}" onclick="selectCategory(this.dataset.cat)"
                 class="flex items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border
                 ${active
                     ? 'bg-brand-cyan text-brand-bg border-brand-cyan shadow-lg'
                     : 'bg-brand-card text-gray-300 border-brand-border hover:border-brand-cyan/50 hover:text-white'}">
                 <i class="fa-solid ${cat.icon}"></i>
-                <span>${cat.name}</span>
+                <span>${safeCat}</span>
             </button>
         `;
     }).join('');
@@ -340,7 +365,7 @@ function populateProductCategorySelect() {
     const sel = document.getElementById('prod-category');
     if (!sel) return;
     sel.innerHTML = CATEGORIES.filter(c => c.name !== "Todos").map(c =>
-        `<option value="${c.name}">${c.name}</option>`
+        `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)}</option>`
     ).join('');
 }
 
@@ -364,13 +389,14 @@ function renderProductsGrid() {
 
     if (empty) empty.classList.add('hidden');
     grid.innerHTML = filtered.map(p => {
-        const img = (p.images && p.images[0]) ? p.images[0] : 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
+        const img = sanitizeURL(p.images && p.images[0]);
         const delivery = escapeHTML(p.delivery_time || 'Bajo pedido');
         const safeName = escapeHTML(p.name);
         const safeCategory = escapeHTML(p.category);
         const safeDesc = escapeHTML(p.description || '');
+        const safeId = escapeHTML(p.id);
         return `
-            <article onclick="openProductModal('${p.id}')" class="group bg-brand-card border border-brand-border hover:border-brand-cyan/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all hover:-translate-y-1 shadow-xl">
+            <article data-id="${safeId}" onclick="openProductModal(this.dataset.id)" class="group bg-brand-card border border-brand-border hover:border-brand-cyan/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-all hover:-translate-y-1 shadow-xl">
                 <div class="relative aspect-square overflow-hidden bg-brand-surface">
                     <img src="${img}" alt="${safeName}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                     <span class="absolute top-3 left-3 bg-black/75 backdrop-blur-sm border border-brand-yellow/40 text-brand-yellow text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
@@ -399,7 +425,7 @@ function renderProductsGrid() {
 }
 
 function openProductModal(id) {
-    const p = appState.products.find(x => x.id === id);
+    const p = appState.products.find(x => String(x.id) === String(id));
     if (!p) return;
     const modal = document.getElementById('product-modal');
     const content = document.getElementById('product-modal-content');
@@ -409,18 +435,22 @@ function openProductModal(id) {
     }
     appState.modalSelectedColor = colors[0] || 'A convenir';
 
-    const mainImg = (p.images && p.images[0]) ? p.images[0] : 'https://placehold.co/600x600/1E222B/00D2FF?text=DTI.STORE3D';
+    const mainImg = sanitizeURL(p.images && p.images[0]);
     const delivery = escapeHTML(p.delivery_time || 'A convenir');
     const safeName = escapeHTML(p.name);
     const safeCategory = escapeHTML(p.category);
     const safeDesc = escapeHTML(p.description || '');
+    const safeId = escapeHTML(p.id);
 
     content.innerHTML = `
         <div class="bg-brand-bg p-4 flex flex-col gap-3">
             <img id="modal-main-img" src="${mainImg}" alt="${safeName}" class="w-full aspect-square object-cover rounded-xl border border-brand-border">
             ${(p.images && p.images.length > 1) ? `
                 <div class="flex gap-2 overflow-x-auto pb-1">
-                    ${p.images.map(u => `<img src="${u}" onclick="document.getElementById('modal-main-img').src='${u}'" class="w-16 h-16 object-cover rounded-lg border border-brand-border hover:border-brand-cyan cursor-pointer">`).join('')}
+                    ${p.images.map(u => {
+                        const safeThumb = sanitizeURL(u);
+                        return `<img src="${safeThumb}" data-full="${safeThumb}" onclick="document.getElementById('modal-main-img').src=this.dataset.full" class="w-16 h-16 object-cover rounded-lg border border-brand-border hover:border-brand-cyan cursor-pointer">`;
+                    }).join('')}
                 </div>` : ''}
         </div>
         <div class="p-6 flex flex-col gap-4">
@@ -460,7 +490,7 @@ function openProductModal(id) {
 
             <div class="text-xs sm:text-sm text-gray-300 leading-relaxed whitespace-pre-line border-t border-brand-border pt-3">${safeDesc}</div>
 
-            <button onclick="orderProductWhatsApp('${p.id}')" class="mt-auto w-full bg-green-500 hover:bg-green-400 text-brand-bg font-display font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all">
+            <button data-id="${safeId}" onclick="orderProductWhatsApp(this.dataset.id)" class="mt-auto w-full bg-green-500 hover:bg-green-400 text-brand-bg font-display font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all">
                 <i class="fa-brands fa-whatsapp text-xl"></i> Comprar por WhatsApp
             </button>
         </div>
@@ -480,11 +510,11 @@ function selectModalColor(btn, color) {
 }
 
 function closeProductModal() {
-    document.getElementById('product-modal').classList.add('hidden');
+    document.getElementById('product-modal')?.classList.add('hidden');
 }
 
 function orderProductWhatsApp(id) {
-    const p = appState.products.find(x => x.id === id);
+    const p = appState.products.find(x => String(x.id) === String(id));
     if (!p) return;
     const msg = `¡Hola DTI.STORE3D! Quiero pedir:\n\n• *Pieza:* ${p.name}\n• *Color:* ${appState.modalSelectedColor}\n• *Precio:* $${Number(p.price_usd).toFixed(2)} (${formatVES(p.price_usd)} Bs. a ${getActiveRate().name})\n• *Tiempo estimado:* ${p.delivery_time}`;
     window.open(`https://wa.me/${appState.whatsappNumber}?text=${encodeURIComponent(msg)}`, '_blank');
@@ -497,51 +527,23 @@ function openCustomOrderWhatsApp() {
 
 function openQuoteModal() {
     populateQuoteColors();
-    document.getElementById('quote-modal').classList.remove('hidden');
+    document.getElementById('quote-modal')?.classList.remove('hidden');
 }
 
 function closeQuoteModal() {
-    document.getElementById('quote-modal').classList.add('hidden');
+    document.getElementById('quote-modal')?.classList.add('hidden');
 }
 
 function populateQuoteColors() {
     const sel = document.getElementById('quote-color');
     if (!sel) return;
-
-    const colorMap = new Map();
-
-    // 1. Agrega los colores del stock del taller (Supabase)
-    appState.colors.forEach(c => {
-        if (c && c.name) {
-            const label = c.material ? `${c.name} (${c.material})` : c.name;
-            colorMap.set(c.name.toLowerCase(), label);
-        }
-    });
-
-    // 2. Sincroniza también cualquier color publicado en productos del catálogo
-    appState.products.forEach(p => {
-        if (Array.isArray(p.colors)) {
-            p.colors.forEach(colorName => {
-                const clean = String(colorName || '').trim();
-                if (clean && !colorMap.has(clean.toLowerCase())) {
-                    colorMap.set(clean.toLowerCase(), clean);
-                }
-            });
-        }
-    });
-
-    // 3. Opción siempre disponible para piezas con varios colores
-    if (!colorMap.has('múltiples colores / multicolor')) {
-        colorMap.set('múltiples colores / multicolor', 'Múltiples Colores / Multicolor');
+    const colorNames = appState.colors.length
+        ? appState.colors.map(c => c.name)
+        : ['Blanco', 'Negro Mate', 'Azul Cian', 'Amarillo', 'Rojo Carmesí'];
+    if (!colorNames.some(c => c.toLowerCase().includes('multicolor'))) {
+        colorNames.push('Múltiples Colores / Multicolor');
     }
-
-    if (colorMap.size > 0) {
-        sel.innerHTML = Array.from(colorMap.values())
-            .map(label => `<option value="${label}">${label}</option>`)
-            .join('');
-    } else {
-        sel.innerHTML = `<option value="Blanco PLA+">Blanco PLA+</option><option value="Negro Mate PLA+">Negro Mate PLA+</option><option value="Múltiples Colores / Multicolor">Múltiples Colores / Multicolor</option>`;
-    }
+    sel.innerHTML = colorNames.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join('');
 }
 
 function previewQuoteImage(event) {
@@ -555,7 +557,6 @@ function previewQuoteImage(event) {
     reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-            // Redimensionar para no superar el límite de 4.5 MB en Vercel
             const maxDim = 800;
             let width = img.width;
             let height = img.height;
@@ -634,7 +635,7 @@ Al final, indica siempre de forma amable que para confirmar el **precio exacto**
         appState.lastQuoteSummary = `Hola DTI.STORE3D, quiero confirmar esta cotización IA:\n• Descripción: ${desc}\n• Tamaño: ${size}\n• Color: ${color}\n\nEstimado IA:\n${reply}`;
         resultBox.classList.remove('hidden');
     } catch (err) {
-        resultText.textContent = `⚠️ Error al conectar con la IA: ${err.message}\n\nPor favor verifica que GEMINI_API_KEY esté configurada en Vercel.`;
+        resultText.textContent = `⚠️ Error al conectar con la IA: ${err.message}\n\nPuedes enviarnos tu consulta directamente por WhatsApp abajo.`;
         resultBox.classList.remove('hidden');
     } finally {
         btn.disabled = false;
@@ -662,7 +663,7 @@ async function handleAIChatSubmit(e) {
     if (!userText) return;
 
     input.value = '';
-    box.innerHTML += `<div class="bg-brand-cyan text-brand-bg font-medium rounded-2xl rounded-tr-none p-3 ml-8">${userText}</div>`;
+    box.innerHTML += `<div class="bg-brand-cyan text-brand-bg font-medium rounded-2xl rounded-tr-none p-3 ml-8">${escapeHTML(userText)}</div>`;
     box.scrollTop = box.scrollHeight;
 
     const loadingId = 'ai-loading-' + Date.now();
@@ -670,32 +671,37 @@ async function handleAIChatSubmit(e) {
     box.scrollTop = box.scrollHeight;
 
     appState.chatHistory.push({ role: 'user', parts: [{ text: userText }] });
-    if (appState.chatHistory.length > 8) {
-        appState.chatHistory = appState.chatHistory.slice(-8);
+    if (appState.chatHistory.length > 6) {
+        appState.chatHistory = appState.chatHistory.slice(-6);
     }
 
     const activeRate = getActiveRate();
-    const catalogSummary = appState.products.slice(0, 10).map(p => `- ${p.name} ($${p.price_usd} / ${formatVES(p.price_usd)} Bs., ${p.delivery_time})`).join('\n');
-    const colorSummary = appState.colors.slice(0, 12).map(c => c.name).join(', ');
+    const catalogSummary = appState.products.slice(0, 8).map(p => `- ${p.name} ($${p.price_usd} / ${formatVES(p.price_usd)} Bs., ${p.delivery_time})`).join('\n');
+    const colorSummary = appState.colors.slice(0, 10).map(c => c.name).join(', ');
 
     const systemPrompt = `Eres el asesor de ventas experto de DTI.STORE3D en Venezuela.
 Tasa activa: ${activeRate.name} = ${activeRate.value} Bs/USD.
-Colores en stock: ${colorSummary || 'Varios colores PLA+/PETG'}.
+Colores en stock: ${colorSummary || 'Varios colores PLA+/PETG y Múltiples Colores'}.
 Catálogo:\n${catalogSummary || 'Piezas personalizadas bajo pedido'}.
 Reglas:
-1. Responde breve, directo y persuasivo (máximo 1 corto párrafo o lista corta).
+1. Responde muy rápido, breve y persuasivo (máximo 3-4 líneas).
 2. Si preguntan por precio personalizado, da un estimado en USD y Bs. considerando tiempos y cortes de luz en Venezuela.
 3. Cierra invitando a confirmar por WhatsApp.`;
+
+    const controller = new AbortController();
+    const clientTimeout = setTimeout(() => controller.abort(), 18000);
 
     try {
         const res = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
             body: JSON.stringify({
                 systemInstruction: { parts: [{ text: systemPrompt }] },
                 contents: appState.chatHistory
             })
         });
+        clearTimeout(clientTimeout);
 
         const data = await res.json();
         const loadingEl = document.getElementById(loadingId);
@@ -707,34 +713,44 @@ Reglas:
 
         const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No pude generar respuesta.';
         appState.chatHistory.push({ role: 'model', parts: [{ text: reply }] });
-        box.innerHTML += `<div class="bg-brand-card border border-brand-border rounded-2xl rounded-tl-none p-3 text-gray-200 mr-8 whitespace-pre-line">${reply}</div>`;
+        box.innerHTML += `<div class="bg-brand-card border border-brand-border rounded-2xl rounded-tl-none p-3 text-gray-200 mr-8 whitespace-pre-line">${escapeHTML(reply)}</div>`;
     } catch (err) {
+        clearTimeout(clientTimeout);
         const loadingEl = document.getElementById(loadingId);
         if (loadingEl) loadingEl.remove();
-        box.innerHTML += `<div class="bg-red-950/60 border border-red-500/40 rounded-2xl rounded-tl-none p-3 text-red-200 mr-8">Error IA: ${err.message}</div>`;
+        if (appState.chatHistory.length && appState.chatHistory[appState.chatHistory.length - 1].role === 'user') {
+            appState.chatHistory.pop();
+        }
+        box.innerHTML += `
+            <div class="bg-brand-card border border-brand-yellow/40 rounded-2xl rounded-tl-none p-3 text-gray-200 mr-8 space-y-2">
+                <p>Hay alta demanda en el asistente en este instante. ¡Pero te atendemos al momento por WhatsApp!</p>
+                <button type="button" onclick="openCustomOrderWhatsApp()" class="w-full bg-green-500 hover:bg-green-400 text-brand-bg font-bold text-xs py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-brands fa-whatsapp"></i> Continuar en WhatsApp
+                </button>
+            </div>`;
     }
     box.scrollTop = box.scrollHeight;
 }
 
 function openAdminModal() {
-    document.getElementById('admin-modal').classList.remove('hidden');
+    document.getElementById('admin-modal')?.classList.remove('hidden');
     if (appState.isAdminLoggedIn) {
         showAdminDashboard();
     } else {
-        document.getElementById('admin-login-view').classList.remove('hidden');
-        document.getElementById('admin-dashboard-view').classList.add('hidden');
-        document.getElementById('admin-logout-btn').classList.add('hidden');
+        document.getElementById('admin-login-view')?.classList.remove('hidden');
+        document.getElementById('admin-dashboard-view')?.classList.add('hidden');
+        document.getElementById('admin-logout-btn')?.classList.add('hidden');
     }
 }
 
 function closeAdminModal() {
-    document.getElementById('admin-modal').classList.add('hidden');
+    document.getElementById('admin-modal')?.classList.add('hidden');
 }
 
 function showAdminDashboard() {
-    document.getElementById('admin-login-view').classList.add('hidden');
-    document.getElementById('admin-dashboard-view').classList.remove('hidden');
-    document.getElementById('admin-logout-btn').classList.remove('hidden');
+    document.getElementById('admin-login-view')?.classList.add('hidden');
+    document.getElementById('admin-dashboard-view')?.classList.remove('hidden');
+    document.getElementById('admin-logout-btn')?.classList.remove('hidden');
     const waInput = document.getElementById('admin-whatsapp-input');
     if (waInput) waInput.value = appState.whatsappNumber;
     renderAdminRates();
@@ -789,45 +805,57 @@ function renderAdminRates() {
         list.innerHTML = `<p class="text-xs text-gray-400">No hay tasas registradas aún. Pulsa "Sync BCV".</p>`;
         return;
     }
-    list.innerHTML = appState.rates.map(r => `
+    list.innerHTML = appState.rates.map(r => {
+        const safeId = escapeHTML(r.id);
+        return `
         <div class="flex items-center justify-between gap-2 bg-brand-surface border border-brand-border rounded-xl p-2.5">
-            <span class="text-xs sm:text-sm font-semibold text-white truncate flex-1">${r.name}</span>
-            <input type="number" step="0.01" value="${r.value}" onchange="updateRateDB('${r.id}', this.value)" class="w-24 bg-brand-card border border-brand-border rounded-lg px-2 py-1 text-xs text-brand-yellow font-bold text-right">
-            <button onclick="deleteRateDB('${r.id}')" title="Eliminar tasa" class="w-8 h-8 rounded-lg bg-red-500/10 hover:bg-red-500/25 text-red-400 flex items-center justify-center cursor-pointer">
+            <span class="text-xs sm:text-sm font-semibold text-white truncate flex-1">${escapeHTML(r.name)}</span>
+            <input type="number" step="0.01" value="${Number(r.value)}" data-id="${safeId}" onchange="updateRateDB(this.dataset.id, this.value)" class="w-24 bg-brand-card border border-brand-border rounded-lg px-2 py-1 text-xs text-brand-yellow font-bold text-right">
+            <button data-id="${safeId}" onclick="deleteRateDB(this.dataset.id)" title="Eliminar tasa" class="w-8 h-8 rounded-lg bg-red-500/10 hover:bg-red-500/25 text-red-400 flex items-center justify-center cursor-pointer">
                 <i class="fa-solid fa-trash-can text-xs"></i>
             </button>
         </div>
-    `).join('');
+    `;
+    }).join('');
 }
 
 function renderAdminColors() {
     const list = document.getElementById('admin-colors-list');
     const selector = document.getElementById('prod-colors-selector');
     if (list) {
-        list.innerHTML = appState.colors.map(c => `
+        list.innerHTML = appState.colors.map(c => {
+            const safeHex = /^#[0-9A-Fa-f]{6}$/.test(c.hex || '') ? c.hex : '#00D2FF';
+            const safeId = escapeHTML(c.id);
+            return `
             <div class="flex items-center justify-between bg-brand-surface border border-brand-border rounded-xl p-2.5">
                 <div class="flex items-center gap-2">
-                    <span class="w-5 h-5 rounded-full border border-white/20" style="background:${c.hex}"></span>
+                    <span class="w-5 h-5 rounded-full border border-white/20" style="background:${safeHex}"></span>
                     <div>
-                        <span class="text-xs font-bold text-white block leading-none">${c.name}</span>
-                        <span class="text-[10px] text-gray-400">${c.material}</span>
+                        <span class="text-xs font-bold text-white block leading-none">${escapeHTML(c.name)}</span>
+                        <span class="text-[10px] text-gray-400">${escapeHTML(c.material)}</span>
                     </div>
                 </div>
-                <button onclick="deleteColorDB('${c.id}')" class="text-red-400 hover:text-red-300 text-xs cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+                <button data-id="${safeId}" onclick="deleteColorDB(this.dataset.id)" class="text-red-400 hover:text-red-300 text-xs cursor-pointer"><i class="fa-solid fa-trash"></i></button>
             </div>
-        `).join('');
+        `;
+        }).join('');
     }
     if (selector) {
-        selector.innerHTML = appState.colors.map(c => `
+        selector.innerHTML = appState.colors.map(c => {
+            const safeHex = /^#[0-9A-Fa-f]{6}$/.test(c.hex || '') ? c.hex : '#00D2FF';
+            const safeName = escapeHTML(c.name);
+            return `
             <label class="inline-flex items-center gap-1.5 bg-brand-card border border-brand-border rounded-lg px-2 py-1 text-[11px] text-gray-200 cursor-pointer">
-                <input type="checkbox" class="prod-color-cb" value="${c.name}" checked>
-                <span class="w-2.5 h-2.5 rounded-full" style="background:${c.hex}"></span> ${c.name}
+                <input type="checkbox" class="prod-color-cb" value="${safeName}" checked>
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${safeHex}"></span> ${safeName}
             </label>
-        `).join('');
+        `;
+        }).join('');
     }
 }
 
 async function deleteColorDB(id) {
+    if (!(await ensureAdminSession())) return;
     await supabaseClient.from('stock_colores').delete().eq('id', id);
     await fetchColors();
 }
@@ -838,22 +866,25 @@ function renderAdminProducts() {
     if (count) count.textContent = appState.products.length;
     if (!list) return;
 
-    list.innerHTML = appState.products.map(p => `
+    list.innerHTML = appState.products.map(p => {
+        const safeId = escapeHTML(p.id);
+        return `
         <div class="flex items-center justify-between gap-3 bg-brand-surface border border-brand-border rounded-xl p-2.5">
             <div class="min-w-0">
                 <span class="text-xs sm:text-sm font-bold text-white block truncate">${escapeHTML(p.name)}</span>
                 <span class="text-[11px] text-gray-400">$${Number(p.price_usd).toFixed(2)} • ${escapeHTML(p.delivery_time)}</span>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-                <button onclick="editProduct('${p.id}')" title="Editar producto" class="text-brand-cyan hover:text-cyan-300 px-2 py-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>
-                <button onclick="deleteProductDB('${p.id}')" title="Eliminar producto" class="text-red-400 hover:text-red-300 px-2 py-1 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+                <button data-id="${safeId}" onclick="editProduct(this.dataset.id)" title="Editar producto" class="text-brand-cyan hover:text-cyan-300 px-2 py-1 cursor-pointer"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button data-id="${safeId}" onclick="deleteProductDB(this.dataset.id)" title="Eliminar producto" class="text-red-400 hover:text-red-300 px-2 py-1 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
             </div>
         </div>
-    `).join('');
+    `;
+    }).join('');
 }
 
 function editProduct(id) {
-    const p = appState.products.find(x => x.id === id);
+    const p = appState.products.find(x => String(x.id) === String(id));
     if (!p) return;
 
     document.getElementById('edit-product-id').value = p.id;
@@ -872,15 +903,44 @@ function editProduct(id) {
     });
 
     appState.uploadedImageUrls = Array.isArray(p.images) ? [...p.images] : [];
+    updateImageUploadSwitch(appState.uploadedImageUrls.length > 0 ? 'ready' : 'idle', appState.uploadedImageUrls.length);
     const grid = document.getElementById('upload-preview-grid');
     if (grid) {
         grid.innerHTML = appState.uploadedImageUrls.map(url =>
-            `<img src="${url}" class="w-full h-16 object-cover rounded-lg border border-brand-border">`
+            `<img src="${sanitizeURL(url)}" class="w-full h-16 object-cover rounded-lg border border-brand-border">`
         ).join('');
     }
 
     document.getElementById('product-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     showToast("Producto cargado para editar");
+}
+
+function updateImageUploadSwitch(state, count = 0) {
+    const box = document.getElementById('image-upload-status');
+    const text = document.getElementById('image-status-text');
+    const pill = document.getElementById('image-status-pill');
+    const dot = document.getElementById('image-status-dot');
+    if (!box || !text || !pill || !dot) return;
+
+    if (state === 'uploading') {
+        box.className = 'flex items-center justify-between bg-amber-500/10 border border-amber-500/40 rounded-xl px-3 py-2 text-xs';
+        text.className = 'text-amber-300 font-semibold';
+        text.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Subiendo imagen... espera';
+        pill.className = 'w-9 h-5 rounded-full bg-amber-500/40 p-0.5 flex items-center transition-all';
+        dot.className = 'w-4 h-4 rounded-full bg-amber-300 translate-x-2 transition-transform';
+    } else if (state === 'ready') {
+        box.className = 'flex items-center justify-between bg-green-500/15 border border-green-500/50 rounded-xl px-3 py-2 text-xs';
+        text.className = 'text-green-400 font-bold';
+        text.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Lista (${count} foto${count === 1 ? '' : 's'}) — ¡Ya puedes publicar!`;
+        pill.className = 'w-9 h-5 rounded-full bg-green-500 p-0.5 flex items-center transition-all';
+        dot.className = 'w-4 h-4 rounded-full bg-white translate-x-4 transition-transform';
+    } else {
+        box.className = 'flex items-center justify-between bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs';
+        text.className = 'text-gray-400 font-medium';
+        text.textContent = 'Sin fotos cargadas aún';
+        pill.className = 'w-9 h-5 rounded-full bg-gray-700 p-0.5 flex items-center transition-all';
+        dot.className = 'w-4 h-4 rounded-full bg-gray-400 translate-x-0 transition-transform';
+    }
 }
 
 function resetProductForm() {
@@ -891,11 +951,13 @@ function resetProductForm() {
     const title = document.getElementById('product-form-title');
     if (title) title.textContent = 'Publicar Producto 3D';
     appState.uploadedImageUrls = [];
+    updateImageUploadSwitch('idle');
     const grid = document.getElementById('upload-preview-grid');
     if (grid) grid.innerHTML = '';
 }
 
 async function deleteProductDB(id) {
+    if (!(await ensureAdminSession())) return;
     await supabaseClient.from('productos').delete().eq('id', id);
     showToast("Producto eliminado");
     await fetchProducts();
@@ -904,6 +966,7 @@ async function deleteProductDB(id) {
 async function handleImageUpload(event) {
     const files = Array.from(event.target.files || []);
     if (!files.length) return;
+    if (!(await ensureAdminSession())) return;
 
     const grid = document.getElementById('upload-preview-grid');
     const submitBtn = document.querySelector('#product-form button[type="submit"]');
@@ -914,6 +977,8 @@ async function handleImageUpload(event) {
         if (grid) grid.innerHTML = '';
     }
 
+    updateImageUploadSwitch('uploading');
+
     if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.dataset.originalText = submitBtn.textContent;
@@ -922,6 +987,15 @@ async function handleImageUpload(event) {
 
     try {
         for (const file of files) {
+            if (!file.type.startsWith('image/')) {
+                showToast(`Archivo inválido (${file.name}): solo se permiten imágenes`, "error");
+                continue;
+            }
+            if (file.size > 8 * 1024 * 1024) {
+                showToast(`Imagen muy pesada (${file.name}): máximo 8 MB`, "error");
+                continue;
+            }
+
             const safeFileName = file.name
                 .normalize('NFD')
                 .replace(/[\u0300-\u036f]/g, '')
@@ -933,13 +1007,18 @@ async function handleImageUpload(event) {
                 const { data } = supabaseClient.storage.from('productos-3d').getPublicUrl(fileName);
                 appState.uploadedImageUrls.push(data.publicUrl);
                 if (grid) {
-                    grid.innerHTML += `<img src="${data.publicUrl}" class="w-full h-16 object-cover rounded-lg border border-brand-border">`;
+                    grid.innerHTML += `<img src="${sanitizeURL(data.publicUrl)}" class="w-full h-16 object-cover rounded-lg border border-brand-border">`;
                 }
             } else {
                 showToast("Error subiendo foto: " + error.message, "error");
             }
         }
-        showToast("Fotos listas");
+        if (appState.uploadedImageUrls.length > 0) {
+            updateImageUploadSwitch('ready', appState.uploadedImageUrls.length);
+            showToast("Imagen cargada — ¡Ya puedes publicar!");
+        } else {
+            updateImageUploadSwitch('idle');
+        }
     } finally {
         if (submitBtn) {
             submitBtn.disabled = false;
@@ -975,16 +1054,17 @@ function renderAdminSales() {
 
     list.innerHTML = appState.sales.map(s => {
         const isIngreso = s.tipo === 'ingreso';
+        const safeId = escapeHTML(s.id);
         return `
             <div class="flex items-center justify-between gap-2 bg-brand-surface border border-brand-border rounded-xl p-3">
                 <div class="min-w-0">
-                    <span class="text-xs font-bold ${isIngreso ? 'text-green-400' : 'text-red-400'}">${isIngreso ? 'INGRESO' : 'EGRESO'} • ${s.estado}</span>
-                    <span class="text-sm font-bold text-white block truncate">${s.cliente} — ${s.concepto}</span>
-                    <span class="text-[11px] text-gray-400">${s.metodo_pago} ${s.telefono ? '• ' + s.telefono : ''}</span>
+                    <span class="text-xs font-bold ${isIngreso ? 'text-green-400' : 'text-red-400'}">${isIngreso ? 'INGRESO' : 'EGRESO'} • ${escapeHTML(s.estado)}</span>
+                    <span class="text-sm font-bold text-white block truncate">${escapeHTML(s.cliente)} — ${escapeHTML(s.concepto)}</span>
+                    <span class="text-[11px] text-gray-400">${escapeHTML(s.metodo_pago)} ${s.telefono ? '• ' + escapeHTML(s.telefono) : ''}</span>
                 </div>
                 <div class="flex items-center gap-3">
                     <span class="font-display font-bold text-sm ${isIngreso ? 'text-green-400' : 'text-red-400'}">${isIngreso ? '+' : '-'}$${Number(s.monto_usd).toFixed(2)}</span>
-                    <button onclick="deleteSaleDB('${s.id}')" class="text-gray-500 hover:text-red-400 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+                    <button data-id="${safeId}" onclick="deleteSaleDB(this.dataset.id)" class="text-gray-500 hover:text-red-400 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </div>
         `;
@@ -992,6 +1072,7 @@ function renderAdminSales() {
 }
 
 async function deleteSaleDB(id) {
+    if (!(await ensureAdminSession())) return;
     await supabaseClient.from('movimientos_caja').delete().eq('id', id);
     await fetchSales();
 }
@@ -1029,6 +1110,7 @@ function setupEventListeners() {
 
     document.getElementById('add-rate-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!(await ensureAdminSession())) return;
         const name = document.getElementById('new-rate-name').value.trim();
         const value = parseFloat(document.getElementById('new-rate-value').value);
         const { error } = await supabaseClient.from('tasas_cambio').insert([{ name, value, updated_at: new Date().toISOString() }]);
@@ -1043,6 +1125,7 @@ function setupEventListeners() {
 
     document.getElementById('add-stock-color-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!(await ensureAdminSession())) return;
         const name = document.getElementById('stock-color-name').value.trim();
         const hex = document.getElementById('stock-color-hex').value;
         const material = document.getElementById('stock-color-material').value;
@@ -1058,12 +1141,20 @@ function setupEventListeners() {
 
     document.getElementById('product-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!(await ensureAdminSession())) return;
+
         const editId = document.getElementById('edit-product-id')?.value.trim();
         const colors = Array.from(document.querySelectorAll('.prod-color-cb:checked')).map(cb => cb.value);
+        const price = parseFloat(document.getElementById('prod-price').value);
+        if (isNaN(price) || price < 0) {
+            showToast("Ingresa un precio válido", "error");
+            return;
+        }
+
         const payload = {
             name: document.getElementById('prod-name').value.trim(),
             category: document.getElementById('prod-category').value,
-            price_usd: parseFloat(document.getElementById('prod-price').value),
+            price_usd: price,
             delivery_time: document.getElementById('prod-delivery').value.trim(),
             description: document.getElementById('prod-desc').value.trim(),
             colors,
@@ -1090,6 +1181,7 @@ function setupEventListeners() {
 
     document.getElementById('sale-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!(await ensureAdminSession())) return;
         const usd = parseFloat(document.getElementById('sale-usd').value);
         const payload = {
             tipo: document.getElementById('sale-type').value,
