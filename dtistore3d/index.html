@@ -221,17 +221,28 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">3. Tamaño aproximado</label>
-                                <select id="quote-size" class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
+                                <select id="quote-size" onchange="toggleCustomQuoteFields()" class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
                                     <option value="Pequeño (5 a 10 cm)">Pequeño (5 a 10 cm)</option>
                                     <option value="Mediano (10 a 20 cm)" selected>Mediano (10 a 20 cm)</option>
                                     <option value="Grande (20 a 30 cm)">Grande (20 a 30 cm)</option>
                                     <option value="Extra Grande (+30 cm / por partes)">Extra Grande (+30 cm / por partes)</option>
+                                    <option value="custom">✏️ Medida personalizada (escribir cm)</option>
                                 </select>
+                                <input type="text" id="quote-custom-size" placeholder="Ej: 15 cm alto x 10 cm ancho" class="hidden mt-2 w-full bg-brand-card border border-brand-cyan/50 rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-400 focus:outline-none focus:border-brand-cyan">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">4. Color deseado</label>
-                                <select id="quote-color" class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan"></select>
+                                <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">4. Cantidad / Modalidad</label>
+                                <select id="quote-quantity-type" onchange="toggleCustomQuoteFields()" class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
+                                    <option value="1 Pieza (Detal)" selected>1 Pieza (Detal)</option>
+                                    <option value="Al Mayor (Precio Especial)">📦 Al Mayor (Mejora el precio)</option>
+                                </select>
+                                <input type="number" id="quote-wholesale-qty" min="2" placeholder="¿Cuántas piezas? (Ej: 12, 25, 50)" class="hidden mt-2 w-full bg-brand-card border border-brand-yellow/50 rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-400 focus:outline-none focus:border-brand-yellow">
                             </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">5. Color deseado</label>
+                            <select id="quote-color" class="w-full bg-brand-card border border-brand-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan"></select>
                         </div>
 
                         <button type="submit" id="btn-submit-quote" class="w-full bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-display font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all glow-cyan cursor-pointer">
