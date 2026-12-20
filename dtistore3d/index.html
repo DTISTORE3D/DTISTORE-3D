@@ -12,6 +12,26 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="style.css">
+    <style>
+        @keyframes singleTicker {
+            0% { transform: translateX(100vw); }
+            100% { transform: translateX(-100%); }
+        }
+        .single-ticker-wrapper {
+            overflow: hidden;
+            white-space: nowrap;
+            width: 100%;
+        }
+        .single-ticker-text {
+            display: inline-block;
+            white-space: nowrap;
+            will-change: transform;
+            animation: singleTicker 24s linear infinite;
+        }
+        .single-ticker-wrapper:hover .single-ticker-text {
+            animation-play-state: paused;
+        }
+    </style>
     
     <script>
         tailwind.config = {
@@ -41,11 +61,10 @@
 
     <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- Barra Superior Fabricación Bajo Demanda -->
-    <div class="bg-gradient-to-r from-brand-cyan/20 via-brand-surface to-brand-yellow/20 border-b border-brand-border text-xs sm:text-sm py-2 px-4 text-center">
-        <span class="inline-flex items-center gap-2 font-medium text-gray-200">
-            <span class="w-2 h-2 rounded-full bg-brand-yellow animate-ping"></span>
-            <span><strong class="text-brand-yellow">FABRICACIÓN BAJO PEDIDO:</strong> Ninguna pieza está en stock prefabricado. Imprimimos tu pieza exclusivamente al confirmar tu compra.</span>
+    <!-- Marquesina de un solo texto cruzando de lado a lado -->
+    <div class="bg-gradient-to-r from-brand-cyan/20 via-brand-surface to-brand-yellow/20 border-b border-brand-border py-2 text-xs sm:text-sm single-ticker-wrapper">
+        <span id="top-marquee-text" class="single-ticker-text font-semibold tracking-wide text-gray-100">
+            ⚡ FABRICACIÓN 3D BAJO PEDIDO EN VENEZUELA &nbsp;•&nbsp; 🎨 +20 COLORES EN PLA+, PETG Y SILK &nbsp;•&nbsp; 📦 DESCUENTOS ESPECIALES AL MAYOR &nbsp;•&nbsp; 🚀 ENVÍOS NACIONALES &nbsp;•&nbsp; ✨ COTIZADOR INTELIGENTE EN LÍNEA
         </span>
     </div>
 
@@ -83,35 +102,113 @@
 
     <!-- Main -->
     <main class="flex-grow">
-        <!-- Hero -->
-        <section class="relative overflow-hidden border-b border-brand-border bg-brand-surface/50">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 relative z-10">
-                <div class="max-w-3xl">
-                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-card border border-brand-cyan/30 text-brand-cyan text-xs font-semibold mb-6">
-                        <i class="fa-solid fa-layer-group"></i>
+        <!-- Hero Dinámico -->
+        <section class="relative overflow-hidden border-b border-brand-border bg-brand-surface/60 bg-tech-grid">
+            <!-- Orbes Luminosos Animados -->
+            <div class="pointer-events-none absolute -top-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-brand-cyan/20 blur-3xl animate-orb"></div>
+            <div class="pointer-events-none absolute -bottom-24 right-0 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-brand-yellow/15 blur-3xl animate-orb" style="animation-delay: 3s;"></div>
+
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                <div class="lg:col-span-7">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-card/90 border border-brand-cyan/40 text-brand-cyan text-xs font-semibold mb-6 shadow-lg">
+                        <span class="w-2 h-2 rounded-full bg-brand-cyan animate-ping"></span>
                         <span>Estudio de Impresión 3D Personalizada en Venezuela</span>
                     </div>
                     <h1 class="font-display font-bold text-4xl sm:text-5xl lg:text-6xl text-white tracking-tight leading-[1.1] mb-5">
-                        De tu imaginación <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-cyan to-brand-yellow">al mundo real en 3D</span>
+                        De tu imaginación <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-cyan via-cyan-300 to-brand-yellow">al mundo real en 3D</span>
                     </h1>
                     <p class="text-gray-300 text-base sm:text-lg leading-relaxed mb-8 max-w-2xl">
                         Coleccionables, lámparas diorama, organizadores de uñas, accesorios de playa y piezas técnicas. <strong class="text-white">Cada pieza se imprime desde cero exclusivamente para ti</strong> al confirmar tu pedido.
                     </p>
                     <div class="flex flex-wrap items-center gap-3 sm:gap-4">
-                        <a href="#catalogo" class="w-full sm:w-auto text-center bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-bold px-6 py-3.5 rounded-xl transition-all glow-cyan flex items-center justify-center gap-2">
+                        <a href="#catalogo" class="w-full sm:w-auto text-center bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-bold px-6 py-3.5 rounded-xl transition-all hover:scale-[1.02] glow-cyan flex items-center justify-center gap-2">
                             <i class="fa-solid fa-grid-2"></i>
                             <span>Explorar Catálogo</span>
                         </a>
-                        <button onclick="openQuoteModal()" class="w-full sm:w-auto bg-brand-yellow hover:bg-yellow-400 text-brand-bg font-bold px-6 py-3.5 rounded-xl transition-all glow-yellow flex items-center justify-center gap-2 cursor-pointer">
+                        <button onclick="openQuoteModal()" class="w-full sm:w-auto bg-brand-yellow hover:bg-yellow-400 text-brand-bg font-bold px-6 py-3.5 rounded-xl transition-all hover:scale-[1.02] glow-yellow flex items-center justify-center gap-2 cursor-pointer">
                             <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
-                            <span>Cotizar con IA (Imagen)</span>
+                            <span>Cotizador Inteligente (Imagen)</span>
                         </button>
-                        <button onclick="openCustomOrderWhatsApp()" class="w-full sm:w-auto bg-brand-card hover:bg-brand-border text-white border border-brand-border font-semibold px-6 py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <button onclick="openCustomOrderWhatsApp()" class="w-full sm:w-auto bg-brand-card/90 hover:bg-brand-border text-white border border-brand-border hover:border-green-400/50 font-semibold px-6 py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer">
                             <i class="fa-brands fa-whatsapp text-green-400 text-lg"></i>
                             <span>Pedir Diseño Personalizado</span>
                         </button>
                     </div>
                 </div>
+
+                <!-- Tarjeta Visual Interactiva con Levitación -->
+                <div class="lg:col-span-5">
+                    <div onclick="openQuoteModal()" class="animate-float-card cursor-pointer group bg-gradient-to-br from-brand-card/95 to-brand-surface/95 border border-brand-cyan/40 hover:border-brand-yellow/60 rounded-3xl p-6 shadow-2xl glow-cyan backdrop-blur-md transition-colors">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="px-3 py-1 rounded-full bg-brand-cyan/15 text-brand-cyan text-[11px] font-bold uppercase tracking-wider">Cotizador Inteligente 3D</span>
+                            <span class="w-10 h-10 rounded-xl bg-brand-yellow/15 text-brand-yellow flex items-center justify-center text-lg group-hover:rotate-12 transition-transform">
+                                <i class="fa-solid fa-cube"></i>
+                            </span>
+                        </div>
+                        <h3 class="font-display font-bold text-xl text-white mb-2">¿Tienes una foto o boceto?</h3>
+                        <p class="text-xs sm:text-sm text-gray-300 leading-relaxed mb-5">
+                            Sube una imagen de tu idea, elige tamaño personalizado o pedido <strong class="text-brand-yellow">Al Mayor</strong> y obtén un estimado en USD y Bs. al instante.
+                        </p>
+                        <div class="grid grid-cols-3 gap-2 text-center mb-5">
+                            <div class="bg-brand-bg/70 border border-brand-border rounded-xl p-2.5">
+                                <span class="font-display font-bold text-brand-cyan text-sm block">PLA+ / PETG</span>
+                                <span class="text-[10px] text-gray-400">Alta resistencia</span>
+                            </div>
+                            <div class="bg-brand-bg/70 border border-brand-border rounded-xl p-2.5">
+                                <span class="font-display font-bold text-brand-yellow text-sm block">Al Mayor</span>
+                                <span class="text-[10px] text-gray-400">Precio especial</span>
+                            </div>
+                            <div class="bg-brand-bg/70 border border-brand-border rounded-xl p-2.5">
+                                <span class="font-display font-bold text-green-400 text-sm block">Envíos</span>
+                                <span class="text-[10px] text-gray-400">A toda Vzla</span>
+                            </div>
+                        </div>
+                        <div class="w-full py-2.5 px-4 rounded-xl bg-brand-cyan/15 group-hover:bg-brand-cyan text-brand-cyan group-hover:text-brand-bg font-bold text-xs sm:text-sm text-center transition-all">
+                            Probar Cotizador Inteligente →
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Banners Destacados / Propuesta de Valor -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                <!-- Banner 1: Pedidos Al Mayor -->
+                <div onclick="openQuoteModal()" class="reveal-on-scroll product-card-shine cursor-pointer group bg-gradient-to-br from-brand-card to-brand-surface border border-brand-yellow/35 hover:border-brand-yellow rounded-2xl p-5 flex items-start gap-4 transition-all hover:-translate-y-1 shadow-xl">
+                    <div class="w-12 h-12 rounded-2xl bg-brand-yellow/15 text-brand-yellow flex items-center justify-center text-xl shrink-0 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-boxes-stacked"></i>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-brand-yellow">Emprendedores & Eventos</span>
+                        <h3 class="font-display font-bold text-white text-base mt-0.5">Pedidos Al Mayor</h3>
+                        <p class="text-xs text-gray-400 mt-1 leading-relaxed">Llaveros corporativos, recuerdos y piezas por volumen con descuento especial.</p>
+                    </div>
+                </div>
+
+                <!-- Banner 2: Diseño Personalizado -->
+                <div onclick="openCustomOrderWhatsApp()" class="reveal-on-scroll product-card-shine cursor-pointer group bg-gradient-to-br from-brand-card to-brand-surface border border-brand-cyan/35 hover:border-brand-cyan rounded-2xl p-5 flex items-start gap-4 transition-all hover:-translate-y-1 shadow-xl" style="transition-delay: 80ms;">
+                    <div class="w-12 h-12 rounded-2xl bg-brand-cyan/15 text-brand-cyan flex items-center justify-center text-xl shrink-0 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-compass-drafting"></i>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-brand-cyan">A Tu Medida</span>
+                        <h3 class="font-display font-bold text-white text-base mt-0.5">Diseño 3D Personalizado</h3>
+                        <p class="text-xs text-gray-400 mt-1 leading-relaxed">Adaptamos medidas en cm, colores y acabados exclusivos para tu proyecto.</p>
+                    </div>
+                </div>
+
+                <!-- Banner 3: Materiales Premium -->
+                <a href="#catalogo" class="reveal-on-scroll product-card-shine group bg-gradient-to-br from-brand-card to-brand-surface border border-brand-border hover:border-purple-400/60 rounded-2xl p-5 flex items-start gap-4 transition-all hover:-translate-y-1 shadow-xl" style="transition-delay: 160ms;">
+                    <div class="w-12 h-12 rounded-2xl bg-purple-500/15 text-purple-400 flex items-center justify-center text-xl shrink-0 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-gem"></i>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-purple-400">Calidad Garantizada</span>
+                        <h3 class="font-display font-bold text-white text-base mt-0.5">Acabados HD & +20 Colores</h3>
+                        <p class="text-xs text-gray-400 mt-1 leading-relaxed">Impresión de alta precisión en PLA+, Silk brillante, PETG y Multicolor.</p>
+                    </div>
+                </a>
             </div>
         </section>
 
@@ -246,14 +343,14 @@
                         </div>
 
                         <button type="submit" id="btn-submit-quote" class="w-full bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-display font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all glow-cyan cursor-pointer">
-                            <i class="fa-solid fa-sparkles"></i> Calcular Cotización con IA
+                            <i class="fa-solid fa-sparkles"></i> Calcular Cotización al Instante
                         </button>
                     </form>
 
-                    <!-- Resultado IA -->
+                    <!-- Resultado Cotizador -->
                     <div id="quote-result-box" class="hidden bg-brand-card border border-brand-yellow/40 rounded-2xl p-4 space-y-3">
                         <div class="flex items-center justify-between border-b border-brand-border pb-2">
-                            <span class="font-display font-bold text-sm text-brand-yellow"><i class="fa-solid fa-robot mr-1.5"></i> Estimado de DTI.STORE3D IA</span>
+                            <span class="font-display font-bold text-sm text-brand-yellow"><i class="fa-solid fa-calculator mr-1.5"></i> Estimado • DTI.STORE3D</span>
                         </div>
                         <div id="quote-result-text" class="text-xs sm:text-sm text-gray-200 leading-relaxed whitespace-pre-line max-h-60 overflow-y-auto pr-2"></div>
                         <button type="button" onclick="sendQuoteToWhatsApp()" class="w-full bg-green-500 hover:bg-green-400 text-brand-bg font-bold text-sm py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer">
@@ -358,6 +455,16 @@
                                     <button onclick="saveWhatsAppConfig()" id="btn-save-wa" class="bg-green-500 hover:bg-green-400 text-brand-bg font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer transition-all">Guardar</button>
                                 </div>
                             </div>
+
+                            <div class="pt-4 border-t border-brand-border">
+                                <h4 class="font-display font-bold text-white mb-1">Texto de la Marquesina Superior</h4>
+                                <p class="text-xs text-gray-400 mb-3">Edita el anuncio en movimiento que cruza la parte superior de toda la web.</p>
+                                <textarea id="admin-marquee-input" rows="2" placeholder="Ej: ⚡ FABRICACIÓN 3D BAJO PEDIDO EN VENEZUELA • 🚀 ENVÍOS NACIONALES..." class="w-full bg-brand-surface border border-brand-border rounded-xl px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-brand-cyan mb-2"></textarea>
+                                <button onclick="saveMarqueeConfig()" class="w-full bg-brand-cyan hover:bg-cyan-400 text-brand-bg font-bold text-xs py-2.5 rounded-xl cursor-pointer transition-all">
+                                    Guardar Texto de Marquesina
+                                </button>
+                            </div>
+
                             <div class="bg-brand-surface/70 border border-brand-border rounded-xl p-3 text-[11px] text-gray-400 flex items-start gap-2">
                                 <i class="fa-solid fa-circle-info text-brand-cyan mt-0.5"></i>
                                 <span>Cada vez que guardes un cambio aquí, se almacena directamente en tu base de datos de <strong>Supabase</strong> para todos los visitantes.</span>
@@ -525,7 +632,7 @@
                 <span class="relative inline-flex rounded-full h-3 w-3 bg-brand-cyan"></span>
             </span>
             <i class="fa-solid fa-headset text-brand-cyan"></i>
-            <span class="font-display font-bold text-xs sm:text-sm">Asesor 3D IA</span>
+            <span class="font-display font-bold text-xs sm:text-sm">Asesor Virtual 3D</span>
         </button>
     </div>
 
